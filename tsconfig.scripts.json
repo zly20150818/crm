@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "es2020",
+    "moduleResolution": "node",
+    "outDir": "./dist/scripts",
+    "rootDir": "./scripts"
+  },
+  "include": [
+    "scripts/**/*"
+  ]
+}

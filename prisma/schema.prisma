@@ -1,0 +1,488 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String              @id @default(cuid())
+  email             String              @unique
+  firstName         String
+  lastName          String
+  company           String?
+  role              String              @default("User")
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  AIConversation    AIConversation[]
+  customer          Customer?
+  Document          Document[]
+  createdOrders     Order[]
+  createdQuotations Quotation[]
+  assignedTasks     Task[]
+  WorkflowExecution WorkflowExecution[]
+}
+
+model Customer {
+  id          String            @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  country     String?
+  address     String?
+  creditLevel String?
+  taxId       String?
+  currency    String?           @default("USD")
+  language    String?           @default("en")
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  userId      String?           @unique
+  company_cn  String?
+  company_en  String?
+  avatar      String?           // 客户头像URL
+  companyLogo String?           // 公司logo URL
+  user        User?             @relation(fields: [userId], references: [id])
+  contacts    CustomerContact[]
+  Document    Document[]
+  orders      Order[]
+  Quotation   Quotation[]
+}
+
+model CustomerContact {
+  id         String   @id @default(cuid())
+  customerId String
+  firstName  String
+  lastName   String
+  email      String?
+  phone      String?
+  position   String?
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model ProductCategory {
+  id          String            @id @default(cuid())
+  name_cn     String
+  name_en     String?
+  description String?
+  parentId    String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  products    Product[]
+  parent      ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    ProductCategory[] @relation("CategoryTree")
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  sku            String           @unique
+  categoryId     String?
+  unitPrice      Float            @default(0.0)
+  weight         Float?           // 新增：重量(kg)
+  volume         Float?           // 新增：体积(m³)
+  hsCode         String?          // 新增：HS编码
+  specifications String?          // 新增：规格
+  packagingInfo  String?          // 新增：包装信息
+  certifications String[]         // 已存在：认证信息
+  images         String[]         @default([])
+  isActive       Boolean          @default(true)
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  description_cn String?
+  description_en String?
+  name_cn        String
+  name_en        String
+  unit           ProductUnit      @default(PCS)
+  orderItems     OrderItem[]
+  category       ProductCategory? @relation(fields: [categoryId], references: [id])
+  quotationItems QuotationItem[]
+}
+
+model Order {
+  id                 String            @id @default(cuid())
+  orderNumber        String            @unique
+  customerId         String
+  orderDate          DateTime          @default(now())
+  deliveryDate       DateTime?
+  tradeTerms         TradeTerms
+  status             OrderStatus       @default(PENDING)
+  currency           String            @default("USD")
+  totalAmount        Float             @default(0.0)
+  totalWeight        Float             @default(0.0)
+  totalVolume        Float             @default(0.0)
+  incotermsPlace     String?
+  originCountry      String?
+  destinationCountry String?
+  paymentTerms       String?
+  notes              String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  quotationId        String?           @unique
+  userId             String?
+  AIMessage          AIMessage[]
+  documents          Document[]
+  customer           Customer          @relation(fields: [customerId], references: [id])
+  quotation          Quotation?        @relation(fields: [quotationId], references: [id])
+  User               User?             @relation(fields: [userId], references: [id])
+  orderItems         OrderItem[]
+  payments           OrderPayment[]
+  tasks              Task[]
+  workflowInstance   WorkflowInstance?
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  quantity    Int      @default(1)
+  unitPrice   Float
+  totalAmount Float
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+}
+
+model OrderPayment {
+  id             String        @id @default(cuid())
+  orderId        String
+  amount         Float
+  currency       String        @default("USD")
+  paymentDate    DateTime
+  paymentMethod  PaymentMethod
+  transactionRef String?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Quotation {
+  id              String                   @id @default(cuid())
+  quotationNumber String                   @unique
+  customerId      String
+  quotationDate   DateTime                 @default(now())
+  expiryDate      DateTime
+  status          QuotationStatus          @default(DRAFT)
+  tradeTerms      TradeTerms
+  currency        String                   @default("USD")
+  totalAmount     Float                    @default(0.0)
+  notes           String?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  userId          String?
+  Document        Document[]
+  order           Order?
+  customer        Customer                 @relation(fields: [customerId], references: [id])
+  User            User?                    @relation(fields: [userId], references: [id])
+  costBreakdowns  QuotationCostBreakdown[]
+  quotationItems  QuotationItem[]
+}
+
+model QuotationItem {
+  id          String    @id @default(cuid())
+  quotationId String
+  productId   String
+  quantity    Int       @default(1)
+  unitPrice   Float
+  totalAmount Float
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  product     Product   @relation(fields: [productId], references: [id])
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
+
+model QuotationCostBreakdown {
+  id          String    @id @default(cuid())
+  quotationId String
+  costType    CostType
+  description String
+  amount      Float
+  currency    String    @default("USD")
+  percentage  Float?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+}
+
+model WorkflowTemplate {
+  id               String                 @id @default(cuid())
+  name             String
+  description      String?
+  tradeTerms       TradeTerms
+  isActive         Boolean                @default(true)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  WorkflowInstance WorkflowInstance[]
+  steps            WorkflowTemplateStep[]
+}
+
+model WorkflowTemplateStep {
+  id                String           @id @default(cuid())
+  templateId        String
+  name              String
+  description       String?
+  stepNumber        Int
+  type              WorkflowStepType @default(MANUAL)
+  estimatedDuration Int?
+  requiredDocuments String[]
+  dependencies      String[]
+  autoTransition    Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  template          WorkflowTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+}
+
+model WorkflowInstance {
+  id          String              @id @default(cuid())
+  orderId     String              @unique
+  templateId  String
+  currentStep String?
+  status      WorkflowStatus      @default(PENDING)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  tasks       Task[]
+  executions  WorkflowExecution[]
+  order       Order               @relation(fields: [orderId], references: [id])
+  template    WorkflowTemplate    @relation(fields: [templateId], references: [id])
+}
+
+model WorkflowExecution {
+  id             String           @id @default(cuid())
+  instanceId     String
+  stepId         String
+  stepName       String
+  status         ExecutionStatus  @default(PENDING)
+  startedAt      DateTime?
+  completedAt    DateTime?
+  executedBy     String?
+  notes          String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  documents      Document[]
+  executedByUser User?            @relation(fields: [executedBy], references: [id])
+  instance       WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id                 String            @id @default(cuid())
+  title              String
+  description        String?
+  type               TaskType
+  priority           TaskPriority      @default(MEDIUM)
+  status             TaskStatus        @default(PENDING)
+  dueDate            DateTime?
+  reminderDate       DateTime?
+  estimatedDuration  Int?
+  orderId            String?
+  workflowInstanceId String?
+  assignedTo         String?
+  customerName       String?
+  orderNumber        String?
+  tradeTerms         TradeTerms?
+  completedAt        DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  AIMessage          AIMessage[]
+  assignedToUser     User?             @relation(fields: [assignedTo], references: [id])
+  order              Order?            @relation(fields: [orderId], references: [id])
+  workflowInstance   WorkflowInstance? @relation(fields: [workflowInstanceId], references: [id])
+}
+
+model Document {
+  id                  String             @id @default(cuid())
+  fileName            String
+  originalName        String
+  fileSize            Int
+  mimeType            String
+  filePath            String
+  documentType        DocumentType
+  description         String?
+  orderId             String?
+  customerId          String?
+  quotationId         String?
+  workflowExecutionId String?
+  version             Int                @default(1)
+  isCurrent           Boolean            @default(true)
+  uploadedBy          String?
+  tags                String[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  customer            Customer?          @relation(fields: [customerId], references: [id])
+  order               Order?             @relation(fields: [orderId], references: [id])
+  quotation           Quotation?         @relation(fields: [quotationId], references: [id])
+  uploadedByUser      User?              @relation(fields: [uploadedBy], references: [id])
+  workflowExecution   WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id])
+}
+
+model AIConversation {
+  id        String      @id @default(cuid())
+  userId    String
+  title     String
+  purpose   String?
+  metadata  Json?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  user      User        @relation(fields: [userId], references: [id])
+  messages  AIMessage[]
+}
+
+model AIMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  role           AIMessageRole
+  content        String
+  metadata       Json?
+  createdAt      DateTime       @default(now())
+  orderId        String?
+  taskId         String?
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  order          Order?         @relation(fields: [orderId], references: [id])
+  task           Task?          @relation(fields: [taskId], references: [id])
+}
+
+enum ProductUnit {
+  PCS
+  SET
+  PAIR
+  DOZEN
+  BOX
+  CARTON
+  PACKAGE
+  ROLL
+  METER
+  KILOGRAM
+}
+
+enum TradeTerms {
+  FOB
+  CIF
+  EXW
+  DDP
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  IN_PRODUCTION
+  QUALITY_CHECK
+  AWAITING_EXPORT
+  EXPORTED
+  IN_TRANSIT
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  T_T
+  L_C
+  D_P
+  D_A
+  WESTERN_UNION
+  PAYPAL
+  OTHER
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum CostType {
+  PRODUCT_COST
+  DOMESTIC_FREIGHT
+  EXPORT_DUTY
+  INSURANCE
+  INTERNATIONAL_FREIGHT
+  IMPORT_DUTY
+  HANDLING_FEE
+  OTHER
+}
+
+enum WorkflowStepType {
+  MANUAL
+  SYSTEM
+  APPROVAL
+  AUTOMATED
+}
+
+enum WorkflowStatus {
+  PENDING
+  IN_PROGRESS
+  SUSPENDED
+  COMPLETED
+  CANCELLED
+}
+
+enum ExecutionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  SKIPPED
+}
+
+enum TaskType {
+  QUOTATION_FOLLOW_UP
+  CONTRACT_SIGNATURE
+  PRODUCTION_START
+  QUALITY_INSPECTION
+  CUSTOMS_CLEARANCE
+  SHIPPING_ARRANGE
+  DOCUMENT_PREPARATION
+  PAYMENT_FOLLOW_UP
+  DELIVERY_CONFIRMATION
+  OTHER
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+enum DocumentType {
+  PROFORMA_INVOICE
+  COMMERCIAL_INVOICE
+  PACKING_LIST
+  BILL_OF_LADING
+  CERTIFICATE_OF_ORIGIN
+  INSURANCE_CERTIFICATE
+  INSPECTION_CERTIFICATE
+  CONTRACT
+  PAYMENT_RECEIPT
+  SHIPPING_ADVICE
+  OTHER
+}
+
+enum AIMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}

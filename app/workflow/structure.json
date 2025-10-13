@@ -1,0 +1,21 @@
+{
+  "name": "外贸工作流可视化",
+  "description": "工作流可视化图表，展示订单在不同步骤间的流转状态",
+  "pages": [
+    {
+      "path": "/workflow",
+      "name": "工作流总览",
+      "component": "WorkflowOverviewPage"
+    },
+    {
+      "path": "/workflow/[id]",
+      "name": "工作流详情",
+      "component": "WorkflowDetailPage"
+    },
+    {
+      "path": "/workflow/[id]/visualization",
+      "name": "工作流可视化",
+      "component": "WorkflowVisualizationPage"
+    }
+  ]
+}

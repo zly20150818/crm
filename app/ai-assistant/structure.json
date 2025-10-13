@@ -1,0 +1,11 @@
+{
+  "name": "外贸AI助手",
+  "description": "AI对话式助手，帮助用户管理外贸业务",
+  "pages": [
+    {
+      "path": "/ai-assistant",
+      "name": "AI助手",
+      "component": "AIAssistantPage"
+    }
+  ]
+}

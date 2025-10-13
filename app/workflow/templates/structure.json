@@ -1,0 +1,26 @@
+{
+  "name": "外贸工作流模板管理",
+  "description": "管理外贸工作流的标准模板",
+  "pages": [
+    {
+      "path": "/workflow/templates",
+      "name": "工作流模板",
+      "component": "WorkflowTemplateListPage"
+    },
+    {
+      "path": "/workflow/templates/create",
+      "name": "创建模板",
+      "component": "CreateWorkflowTemplatePage"
+    },
+    {
+      "path": "/workflow/templates/[id]",
+      "name": "模板详情",
+      "component": "WorkflowTemplateDetailPage"
+    },
+    {
+      "path": "/workflow/templates/[id]/edit",
+      "name": "编辑模板",
+      "component": "EditWorkflowTemplatePage"
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+// app/api/products/route.ts
+import { NextRequest } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+// 获取产品列表
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const category = searchParams.get('category');
+    const search = searchParams.get('search');
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '10');
+    
+    console.log('API called with params:', { category, search, page, limit });
+    
+    const whereClause: any = {};
+    
+    // 处理类别筛选
+    if (category && category !== '全部') {
+      // 先查找类别ID（支持按中文或英文名匹配）
+      const categoryRecord = await prisma.productCategory.findFirst({
+        where: {
+          OR: [
+            { name_cn: category },
+            { name_en: category },
+          ]
+        }
+      });
+      
+      if (categoryRecord) {
+        whereClause.categoryId = categoryRecord.id;
+      }
+    }
+    
+    // 处理搜索
+    if (search) {
+      whereClause.OR = [
+        { name_en: { contains: search, mode: 'insensitive' } },
+        { name_cn: { contains: search, mode: 'insensitive' } },
+        { description_en: { contains: search, mode: 'insensitive' } },
+        { description_cn: { contains: search, mode: 'insensitive' } },
+        { sku: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const products = await prisma.product.findMany({
+      where: whereClause,
+      include: {
+        category: true,
+      },
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: [
+        {
+          createdAt: 'desc' // 按创建时间倒序排列
+        },
+        {
+          id: 'asc' // 如果创建时间相同，按ID升序排列
+        }
+      ]
+    });
+
+    const total = await prisma.product.count({ where: whereClause });
+    
+    // 转换数据以匹配前端期望的格式
+    const formattedProducts = products.map((product: any) => ({
+      id: product.id,
+      name_en: product.name_en,
+      name_cn: product.name_cn,
+      category: product.category?.name_cn || product.category?.name || '未分类',
+      description_en: product.description_en || '',
+      description_cn: product.description_cn || '',
+      price: product.unitPrice,
+      minInvestment: product.unitPrice, // 假设最低投资是单价
+      riskLevel: '中', // 从PostgreSQL数据中没有这个字段，暂时设为默认值
+      status: product.isActive ? '活跃' : '不活跃',
+      clients: 0, // 从PostgreSQL数据中没有这个字段，暂时设为0
+      totalInvested: product.unitPrice * 10, // 临时计算
+      performance: 7.5, // 从PostgreSQL数据中没有这个字段，暂时设为默认值
+      features: product.certifications || [], // 使用认证列表作为特性
+      unit: product.unit,
+      sku: product.sku,
+      images: product.images || [], // 添加图片信息
+      createdAt: product.createdAt,
+      updatedAt: product.updatedAt,
+    }));
+
+    return Response.json({
+      products: formattedProducts,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error('获取产品列表时出错:', error);
+    return Response.json(
+      { error: '获取产品列表失败' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+// 创建新产品
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { 
+      name_en, 
+      name_cn, 
+      sku, 
+      description_en, 
+      description_cn, 
+      unitPrice, 
+      unit, 
+      categoryId, 
+      isActive, 
+      certifications,
+      weight,
+      volume,
+      hsCode,
+      specifications,
+      packagingInfo
+    } = body;
+
+    // 验证必填字段
+    if (!name_en || !name_cn || !sku) {
+      return Response.json(
+        { error: '产品名称(中英文)和SKU为必填字段' },
+        { status: 400 }
+      );
+    }
+
+    const newProduct: any = await prisma.product.create({
+      data: {
+        name_en,
+        name_cn,
+        sku,
+        description_en: description_en || '',
+        description_cn: description_cn || '',
+        unitPrice: unitPrice || 0,
+        unit: unit || 'PCS',
+        isActive: isActive !== undefined ? isActive : true,
+        ...(categoryId && { categoryId }),
+        certifications: certifications || [],
+        weight: weight || null,
+        volume: volume || null,
+        hsCode: hsCode || null,
+        specifications: specifications || null,
+        packagingInfo: packagingInfo || null,
+      },
+      include: {
+        category: true,
+      },
+    });
+
+    // 转换数据以匹配前端期望的格式
+    const formattedProduct = {
+      id: newProduct.id,
+      name_en: newProduct.name_en,
+      name_cn: newProduct.name_cn,
+      category: newProduct.category?.name || '未分类',
+      description_en: newProduct.description_en || '',
+      description_cn: newProduct.description_cn || '',
+      price: newProduct.unitPrice,
+      minInvestment: newProduct.unitPrice,
+      riskLevel: '中',
+      status: newProduct.isActive ? '活跃' : '不活跃',
+      clients: 0,
+      totalInvested: newProduct.unitPrice * 10,
+      performance: 7.5,
+      features: newProduct.certifications || [],
+      unit: newProduct.unit,
+      sku: newProduct.sku,
+      weight: newProduct.weight,
+      volume: newProduct.volume,
+      hsCode: newProduct.hsCode,
+      specifications: newProduct.specifications,
+      packagingInfo: newProduct.packagingInfo,
+      createdAt: newProduct.createdAt,
+      updatedAt: newProduct.updatedAt,
+    };
+
+    return Response.json(formattedProduct);
+  } catch (error: any) {
+    console.error('创建产品时出错:', error);
+    
+    // 处理唯一约束错误
+    if (error.code === 'P2002') {
+      return Response.json(
+        { error: 'SKU已存在，请使用不同的SKU' },
+        { status: 400 }
+      );
+    }
+    
+    return Response.json(
+      { error: '创建产品失败' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
