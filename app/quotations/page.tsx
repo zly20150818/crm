@@ -201,27 +201,27 @@ export default function QuotationListPage() {
   return (
     <MainLayout>
       <div className="container mx-auto py-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8 space-y-4 md:space-y-0">
+        <div className="flex flex-col gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">外贸报价管理</h1>
             <p className="text-muted-foreground">
               管理您的外贸报价，跟踪报价状态和转化情况
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative">
+          <div className="flex flex-col sm:flex-row gap-3 w-full">
+            <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
                 placeholder="搜索报价号或客户..."
-                className="pl-8 w-full sm:w-64"
+                className="pl-8 w-full"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-full sm:w-[140px]">
                   <SelectValue placeholder="状态筛选" />
                 </SelectTrigger>
                 <SelectContent>
@@ -235,7 +235,7 @@ export default function QuotationListPage() {
                 </SelectContent>
               </Select>
               <Select value={tradeTermsFilter} onValueChange={setTradeTermsFilter}>
-                <SelectTrigger className="w-[120px]">
+                <SelectTrigger className="w-full sm:w-[120px]">
                   <SelectValue placeholder="贸易条件" />
                 </SelectTrigger>
                 <SelectContent>
@@ -248,7 +248,7 @@ export default function QuotationListPage() {
               </Select>
             </div>
             <div className="flex gap-2">
-              <Button onClick={handleCreateQuotation}>
+              <Button onClick={handleCreateQuotation} className="w-full sm:w-auto">
                 <Plus className="mr-2 h-4 w-4" />
                 新建报价
               </Button>

@@ -130,7 +130,7 @@ export class QuotationService {
       shippingMethod: quotation.shippingMethod,
       deliveryTerm: quotation.deliveryTerm,
       // 添加交货时间和地点
-      deliveryTime: quotation.deliveryTime ? quotation.deliveryTime.toISOString().split('T')[0] : '',
+      deliveryTime: quotation.deliveryTime ? quotation.deliveryTime.toISOString().split('T')[0] : '',  // 修复：确保正确处理deliveryTime
       deliveryPlace: quotation.deliveryPlace,
       // 添加银行信息和PayPal邮箱
       bankInfoId: quotation.bankInfoId,
@@ -249,45 +249,55 @@ export class QuotationService {
     // 计算总金额
     const totalAmount = data.costBreakdowns.reduce((sum, item) => sum + item.amount, 0);
     
-    const quotation = await prisma.quotation.create({
-      data: {
-        quotationNumber,
-        customerId: data.customerId,
-        quotationDate: new Date(data.quotationDate),
-        expiryDate: new Date(data.expiryDate),
-        tradeTerms: data.tradeTerms,
-        currency: data.currency,
-        totalAmount,
-        notes: data.notes,
-        paymentTermId: data.paymentTermId, // 添加付款条件ID
-        originPortId: data.originPortId, // 添加装运港ID
-        destinationPortId: data.destinationPortId, // 添加目的港ID
-        shippingMethodId: data.shippingMethodId, // 添加运输方式ID
-        deliveryTermId: data.deliveryTermId, // 添加交货条件ID
-        bankInfoId: data.bankInfoId, // 添加银行信息ID
-        deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined, // 添加交货时间
-        deliveryPlace: data.deliveryPlace, // 添加交货地点
-        paypalEmail: data.paypalEmail, // 添加PayPal邮箱
-        status: QuotationStatus.DRAFT,
-        quotationItems: {
-          create: data.items.map(item => ({
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            totalAmount: item.totalAmount,
-            notes: item.notes,
-          })),
-        },
-        costBreakdowns: {
-          create: data.costBreakdowns.map(item => ({
-            costType: item.costType,
-            description: item.description,
-            amount: item.amount,
-            currency: item.currency,
-            percentage: item.percentage,
-          })),
-        },
+    // 准备创建数据，过滤掉空值字段
+    const createData: any = {
+      quotationNumber,
+      customerId: data.customerId,
+      quotationDate: new Date(data.quotationDate),
+      expiryDate: new Date(data.expiryDate),
+      tradeTerms: data.tradeTerms,
+      currency: data.currency,
+      totalAmount,
+      notes: data.notes || undefined,
+      paymentTermId: data.paymentTermId || undefined, // 添加付款条件ID
+      originPortId: data.originPortId || undefined, // 添加装运港ID
+      destinationPortId: data.destinationPortId || undefined, // 添加目的港ID
+      shippingMethodId: data.shippingMethodId || undefined, // 添加运输方式ID
+      deliveryTermId: data.deliveryTermId || undefined, // 添加交货条件ID
+      bankInfoId: data.bankInfoId || undefined, // 添加银行信息ID
+      deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined, // 添加交货时间
+      deliveryPlace: data.deliveryPlace || undefined, // 添加交货地点
+      paypalEmail: data.paypalEmail || undefined, // 添加PayPal邮箱
+      status: QuotationStatus.DRAFT,
+      quotationItems: {
+        create: data.items.map(item => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalAmount: item.totalAmount,
+          notes: item.notes || undefined,
+        })),
       },
+      costBreakdowns: {
+        create: data.costBreakdowns.map(item => ({
+          costType: item.costType,
+          description: item.description,
+          amount: item.amount,
+          currency: item.currency,
+          percentage: item.percentage || undefined,
+        })),
+      },
+    };
+
+    // 过滤掉空值字段
+    Object.keys(createData).forEach(key => {
+      if (createData[key] === "" || createData[key] === null || createData[key] === undefined) {
+        delete createData[key];
+      }
+    });
+
+    const quotation = await prisma.quotation.create({
+      data: createData,
       include: {
         customer: true,
         quotationItems: {
@@ -317,8 +327,8 @@ export class QuotationService {
     currency?: string;
     notes?: string;
     paymentTermId?: string; // 添加付款条件ID
-    originPort?: string; // 添加装运港ID
-    destinationPort?: string; // 添加目的港ID
+    originPortId?: string; // 添加装运港ID
+    destinationPortId?: string; // 添加目的港ID
     shippingMethodId?: string; // 添加运输方式ID
     deliveryTermId?: string; // 添加交货条件ID
     bankInfoId?: string; // 添加银行信息ID
@@ -397,43 +407,53 @@ export class QuotationService {
       }
     }
     
+    // 过滤掉空值字段
+    const updateData: any = {
+      expiryDate: expiryDate,
+      tradeTerms: data.tradeTerms,
+      currency: data.currency,
+      notes: data.notes,
+      paymentTermId: data.paymentTermId || undefined, // 添加付款条件ID
+      originPortId: data.originPortId || undefined, // 添加装运港ID
+      destinationPortId: data.destinationPortId || undefined, // 添加目的港ID
+      shippingMethodId: data.shippingMethodId || undefined, // 添加运输方式ID
+      deliveryTermId: data.deliveryTermId || undefined, // 添加交货条件ID
+      bankInfoId: data.bankInfoId || undefined, // 添加银行信息ID
+      deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined, // 添加交货时间
+      deliveryPlace: data.deliveryPlace || undefined, // 添加交货地点
+      paypalEmail: data.paypalEmail || undefined, // 添加PayPal邮箱
+      status: data.status,
+      totalAmount,
+      quotationItems: data.items ? {
+        create: data.items.map(item => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalAmount: item.totalAmount,
+          notes: item.notes,
+        })),
+      } : undefined,
+      costBreakdowns: data.costBreakdowns ? {
+        create: data.costBreakdowns.map(item => ({
+          costType: item.costType,
+          description: item.description,
+          amount: item.amount,
+          currency: item.currency,
+          percentage: item.percentage,
+        })),
+      } : undefined,
+    };
+
+    // 过滤掉空值字段
+    Object.keys(updateData).forEach(key => {
+      if (updateData[key] === "" || updateData[key] === null || updateData[key] === undefined) {
+        delete updateData[key];
+      }
+    });
+
     const quotation = await prisma.quotation.update({
       where: { id },
-      data: {
-        expiryDate: expiryDate,
-        tradeTerms: data.tradeTerms,
-        currency: data.currency,
-        notes: data.notes,
-        paymentTermId: data.paymentTermId, // 添加付款条件ID
-        originPortId: data.originPort, // 添加装运港ID
-        destinationPortId: data.destinationPort, // 添加目的港ID
-        shippingMethodId: data.shippingMethodId, // 添加运输方式ID
-        deliveryTermId: data.deliveryTermId, // 添加交货条件ID
-        bankInfoId: data.bankInfoId, // 添加银行信息ID
-        deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined, // 添加交货时间
-        deliveryPlace: data.deliveryPlace, // 添加交货地点
-        paypalEmail: data.paypalEmail, // 添加PayPal邮箱
-        status: data.status,
-        totalAmount,
-        quotationItems: data.items ? {
-          create: data.items.map(item => ({
-            productId: item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            totalAmount: item.totalAmount,
-            notes: item.notes,
-          })),
-        } : undefined,
-        costBreakdowns: data.costBreakdowns ? {
-          create: data.costBreakdowns.map(item => ({
-            costType: item.costType,
-            description: item.description,
-            amount: item.amount,
-            currency: item.currency,
-            percentage: item.percentage,
-          })),
-        } : undefined,
-      },
+      data: updateData,
       include: {
         customer: true,
         quotationItems: {

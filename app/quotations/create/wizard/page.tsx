@@ -119,6 +119,9 @@ export default function CreateQuotationWizardPage() {
     otherCosts: 0,
   });
   
+  // 添加利润率状态
+  const [profitMargin, setProfitMargin] = useState(0.15);
+  
   // 计算参数
   const [calcParams, setCalcParams] = useState({
     productCost: 80.00,
@@ -224,68 +227,64 @@ export default function CreateQuotationWizardPage() {
         setProducts(productData.products);
         
         // 如果是编辑模式，获取报价详情
-        if (editId) {
-          setIsEditMode(true);
-          setQuotationId(editId);
+          if (editId) {
+            setIsEditMode(true);
+            setQuotationId(editId);
+            
+            // 获取报价详情
+            const quotationResponse = await fetch(`/api/quotations/${editId}`);
+            const quotation = await quotationResponse.json();
+            
+            // 确保所有基础数据都加载完成后再设置报价数据
+            // 设置报价数据
+            setQuotationData({
+              customer: quotation.customer,
+              quotationDate: quotation.quotationDate,
+              expiryDate: quotation.expiryDate,
+              tradeTerms: quotation.tradeTerms,
+              originCountry: quotation.originCountry || "CN",
+              destinationCountry: quotation.destinationCountry,
+              originPort: quotation.originPortId || "",
+              destinationPort: quotation.destinationPortId || "",
+              shippingMethodId: quotation.shippingMethodId || "",
+              deliveryTermId: quotation.deliveryTermId || "",
+              bankInfoId: quotation.bankInfoId || "",
+              deliveryTime: quotation.deliveryTime || "",  // 修复：确保正确设置deliveryTime
+              deliveryPlace: quotation.deliveryPlace || "",
+              paypalEmail: quotation.paypalEmail || "",
+              paymentTermId: quotation.paymentTermId || "",
+              currency: quotation.currency,
+              notes: quotation.notes,
+            });
+            
+            // 设置报价项目（产品信息）
+            if (quotation.items && Array.isArray(quotation.items)) {
+              const items = quotation.items.map((item: any) => ({
+                id: item.id,
+                productId: item.productId,
+                productName: item.productName,
+                sku: item.sku,
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                totalAmount: item.totalAmount,
+                currency: quotation.currency,
+                unit: item.unit || '',
+                weight: item.weight || 0,
+                volume: item.volume || 0,
+              }));
+              setQuotationItems(items);
+            }
+          }
           
-          // 获取报价详情
-          const quotationResponse = await fetch(`/api/quotations/${editId}`);
-          const quotation = await quotationResponse.json();
-          
-          // 设置报价数据
-          setQuotationData({
-            customer: quotation.customer,
-            quotationDate: quotation.quotationDate,
-            expiryDate: quotation.expiryDate,
-            tradeTerms: quotation.tradeTerms,
-            originCountry: quotation.originCountry || "CN",
-            destinationCountry: quotation.destinationCountry,
-            originPort: quotation.originPortId || "",
-            destinationPort: quotation.destinationPortId || "",
-            shippingMethodId: quotation.shippingMethodId || "",
-            deliveryTermId: quotation.deliveryTermId || "",
-            bankInfoId: quotation.bankInfoId || "",
-            deliveryTime: quotation.deliveryTime || "",
-            deliveryPlace: quotation.deliveryPlace || "",
-            paypalEmail: quotation.paypalEmail || "",
-            paymentTermId: quotation.paymentTermId || "",
-            currency: quotation.currency,
-            notes: quotation.notes,
-          });
+          setLoading(false);
+        } catch (error) {
+          console.error('获取数据时出错:', error);
+          setLoading(false);
         }
-        
-        setLoading(false);
-      } catch (error) {
-        console.error('获取数据时出错:', error);
-        setLoading(false);
-      }
-    };
+      };
 
-    fetchData();
-  }, [searchParams]);
-
-  // 当起运国改变时，过滤港口列表
-  useEffect(() => {
-    const filtered = ports.filter(port => port.country === "CN");
-    setFilteredPorts(filtered);
-    
-    // 在编辑模式下，如果已经有港口信息且有效，则不重置
-    if (isEditMode && quotationData.originPort && filtered.some(p => p.id === quotationData.originPort)) {
-      return;
-    }
-    
-    if (quotationData.originPort && !filtered.some(p => p.id === quotationData.originPort)) {
-      setQuotationData(prev => ({ ...prev, originPort: "" }));
-    }
-  }, [ports, isEditMode, quotationData.originPort, quotationData]);
-  
-  // 确保在编辑模式下正确设置港口过滤
-  useEffect(() => {
-    if (isEditMode && ports.length > 0) {
-      const filtered = ports.filter(port => port.country === "CN");
-      setFilteredPorts(filtered);
-    }
-  }, [isEditMode, ports]);
+      fetchData();
+    }, [searchParams]);
 
   // 在编辑模式下，确保港口选择被正确设置
   useEffect(() => {
@@ -446,35 +445,17 @@ export default function CreateQuotationWizardPage() {
       return null;
     }
     
-    // 计算利润率
-    let profitMargin = 0.15;
-    switch (quotationData.tradeTerms) {
-      case "FOB": profitMargin = 0.15; break;
-      case "CIF": profitMargin = 0.12; break;
-      case "EXW": profitMargin = 0.18; break;
-      case "DDP": profitMargin = 0.10; break;
-      default: profitMargin = 0.15;
-    }
+    // 使用用户输入的利润率而不是自动计算的利润率
+    const userProfitMargin = profitMargin;
     
-    // 根据客户信用等级调整利润率
-    switch (quotationData.customer.creditLevel?.toUpperCase()) {
-      case 'AA': profitMargin += 0.02; break;
-      case 'A': profitMargin += 0.01; break;
-      case 'B': profitMargin -= 0.01; break;
-      case 'C': profitMargin -= 0.02; break;
-      default: break;
-    }
-    
-    profitMargin = Math.max(profitMargin, 0.05);
-    
-    const profitAmount = finalTotal * profitMargin;
+    const profitAmount = finalTotal * userProfitMargin;
     const finalPrice = finalTotal + profitAmount;
     
     return {
-      finalTotalAmount: finalPrice,
-      originalTotalAmount: finalTotal,
-      profitAmount: profitAmount,
-      profitMargin: profitMargin
+      finalTotalAmount: parseFloat(finalPrice.toFixed(2)),
+      originalTotalAmount: parseFloat(finalTotal.toFixed(2)),
+      profitAmount: parseFloat(profitAmount.toFixed(2)),
+      profitMargin: userProfitMargin
     };
   };
 
@@ -647,22 +628,22 @@ export default function CreateQuotationWizardPage() {
     setCalculatedPricingInfo(pricingInfo);
     
     // 准备API数据
-    const quotationPayload = {
+    const quotationPayload: any = {
       customerId: quotationData.customer.id,
       quotationDate: quotationData.quotationDate,
       expiryDate: quotationData.expiryDate,
       tradeTerms: quotationData.tradeTerms,
       currency: quotationData.currency,
       notes: quotationData.notes,
-      paymentTermId: quotationData.paymentTermId,
-      originPortId: quotationData.originPort,  // 修复字段名
-      destinationPortId: quotationData.destinationPort,  // 修复字段名
-      shippingMethodId: quotationData.shippingMethodId,
-      deliveryTermId: quotationData.deliveryTermId,
-      bankInfoId: quotationData.bankInfoId,
-      deliveryTime: quotationData.deliveryTime,
-      deliveryPlace: quotationData.deliveryPlace,
-      paypalEmail: quotationData.paypalEmail,
+      paymentTermId: quotationData.paymentTermId || undefined,
+      originPortId: quotationData.originPort || undefined,  // 修复字段名
+      destinationPortId: quotationData.destinationPort || undefined,  // 修复字段名
+      shippingMethodId: quotationData.shippingMethodId || undefined,
+      deliveryTermId: quotationData.deliveryTermId || undefined,
+      bankInfoId: quotationData.bankInfoId || undefined,
+      deliveryTime: quotationData.deliveryTime || undefined,
+      deliveryPlace: quotationData.deliveryPlace || undefined,
+      paypalEmail: quotationData.paypalEmail || undefined,
       items: quotationItems.map(item => ({
         productId: item.productId,
         quantity: item.quantity,
@@ -678,6 +659,14 @@ export default function CreateQuotationWizardPage() {
         percentage: item.percentage
       }))
     };
+
+    // 过滤掉空值字段，但保留必需字段
+    const requiredFields = ['customerId', 'quotationDate', 'expiryDate', 'tradeTerms', 'currency', 'items', 'costBreakdowns'];
+    Object.keys(quotationPayload).forEach(key => {
+      if (!requiredFields.includes(key) && (quotationPayload[key] === "" || quotationPayload[key] === null || quotationPayload[key] === undefined)) {
+        delete quotationPayload[key];
+      }
+    });
 
     try {
       let response;
@@ -948,153 +937,68 @@ export default function CreateQuotationWizardPage() {
                     )}
                   </CardContent>
                 </Card>
-              </>
-            )}
 
-            {/* 步骤2: 费用录入 */}
-            {step === 2 && (
-              <Card className="sticky top-6">
-                <CardHeader>
-                  <CardTitle>费用概览</CardTitle>
-                  <CardDescription>当前费用汇总</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">产品成本</span>
-                      <span>{quotationData.currency} {totalAmount.toFixed(2)}</span>
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <MapPin className="mr-2 h-5 w-5 text-primary" />
+                      运输信息
+                    </CardTitle>
+                    <CardDescription>选择贸易条件和港口信息</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="quotationDate" className="flex items-center">
+                        <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
+                        报价日期
+                      </Label>
+                      <Input
+                        id="quotationDate"
+                        type="date"
+                        value={quotationData.quotationDate}
+                        onChange={(e) => setQuotationData({ ...quotationData, quotationDate: e.target.value })}
+                      />
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">国内运费</span>
-                      <span>{quotationData.currency} {costData.domesticFreight.toFixed(2)}</span>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="expiryDate" className="flex items-center">
+                        <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
+                        到期日
+                      </Label>
+                      <Input
+                        id="expiryDate"
+                        type="date"
+                        value={quotationData.expiryDate}
+                        onChange={(e) => setQuotationData({ ...quotationData, expiryDate: e.target.value })}
+                      />
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">国际运费</span>
-                      <span>{quotationData.currency} {costData.internationalFreight.toFixed(2)}</span>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="tradeTerms" className="flex items-center">
+                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                        </svg>
+                        贸易条件
+                      </Label>
+                      <Select 
+                        value={quotationData.tradeTerms} 
+                        onValueChange={(value) => setQuotationData({ ...quotationData, tradeTerms: value as TradeTerms })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="FOB">FOB (装运港船上交货)</SelectItem>
+                          <SelectItem value="CIF">CIF (成本加保险费、运费)</SelectItem>
+                          <SelectItem value="EXW">EXW (工厂交货)</SelectItem>
+                          <SelectItem value="DDP">DDP (完税后交货)</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">出口关税</span>
-                      <span>{quotationData.currency} {costData.exportDuty.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">进口关税</span>
-                      <span>{quotationData.currency} {costData.importDuty.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">保险费</span>
-                      <span>{quotationData.currency} {costData.insurance.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">手续费</span>
-                      <span>{quotationData.currency} {costData.handlingFee.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">其他费用</span>
-                      <span>{quotationData.currency} {costData.otherCosts.toFixed(2)}</span>
-                    </div>
-                    <div className="border-t pt-2 mt-2">
-                      <div className="flex justify-between font-semibold">
-                        <span>总成本</span>
-                        <span>
-                          {quotationData.currency} {(
-                            totalAmount + 
-                            costData.domesticFreight + 
-                            costData.internationalFreight + 
-                            costData.exportDuty + 
-                            costData.importDuty + 
-                            costData.insurance + 
-                            costData.handlingFee + 
-                            costData.otherCosts
-                          ).toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* 步骤3: 生成报价 */}
-            {step === 3 && (
-              <Card className="sticky top-6">
-                <CardHeader>
-                  <CardTitle>操作</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    <Button className="w-full gap-2" onClick={handleSubmit}>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                      </svg>
-                      {isEditMode ? '确认并更新报价' : '确认并生成报价'}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          <div className="space-y-6">
-            {/* 步骤1: 基本信息 */}
-            {step === 1 && (
-              <Card className="sticky top-6">
-                <CardHeader>
-                  <CardTitle>报价详情</CardTitle>
-                  <CardDescription>基本信息和条款</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="quotationDate" className="flex items-center">
-                      <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
-                      报价日期
-                    </Label>
-                    <Input
-                      id="quotationDate"
-                      type="date"
-                      value={quotationData.quotationDate}
-                      onChange={(e) => setQuotationData({ ...quotationData, quotationDate: e.target.value })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="expiryDate" className="flex items-center">
-                      <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
-                      到期日
-                    </Label>
-                    <Input
-                      id="expiryDate"
-                      type="date"
-                      value={quotationData.expiryDate}
-                      onChange={(e) => setQuotationData({ ...quotationData, expiryDate: e.target.value })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="tradeTerms" className="flex items-center">
-                      <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                      </svg>
-                      贸易条件
-                    </Label>
-                    <Select 
-                      value={quotationData.tradeTerms} 
-                      onValueChange={(value) => setQuotationData({ ...quotationData, tradeTerms: value as TradeTerms })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="FOB">FOB (装运港船上交货)</SelectItem>
-                        <SelectItem value="CIF">CIF (成本加保险费、运费)</SelectItem>
-                        <SelectItem value="EXW">EXW (工厂交货)</SelectItem>
-                        <SelectItem value="DDP">DDP (完税后交货)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <input type="hidden" value="CN" />
-                  
-                  {quotationData.tradeTerms === "FOB" || quotationData.tradeTerms === "EXW" ? (
+                    
+                    <input type="hidden" value="CN" />
+                    
+                    {/* 简化港口选择逻辑：始终显示装运港和目的港 */}
                     <div className="space-y-2">
                       <Label htmlFor="originPort" className="flex items-center">
                         <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1128,7 +1032,7 @@ export default function CreateQuotationWizardPage() {
                         </p>
                       )}
                     </div>
-                  ) : quotationData.tradeTerms === "DDP" ? (
+                    
                     <div className="space-y-2">
                       <Label htmlFor="destinationPort" className="flex items-center">
                         <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1162,143 +1066,184 @@ export default function CreateQuotationWizardPage() {
                         </p>
                       )}
                     </div>
-                  ) : (
+                    
                     <div className="space-y-2">
-                      <Label htmlFor="originPort" className="flex items-center">
+                      <Label htmlFor="shippingMethodId" className="flex items-center">
                         <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
                         </svg>
-                        装运港
+                        运输方式
                       </Label>
                       <Select
-                        value={quotationData.originPort}
-                        onValueChange={(value) => setQuotationData({ ...quotationData, originPort: value })}
+                        value={quotationData.shippingMethodId}
+                        onValueChange={(value) => setQuotationData({ ...quotationData, shippingMethodId: value })}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="选择装运港" />
+                          <SelectValue placeholder="选择运输方式" />
                         </SelectTrigger>
                         <SelectContent>
-                          {ports
-                            .filter(port => port.country === "CN")
-                            .map((port) => (
-                              <SelectItem key={port.id} value={port.id}>
-                                {port.name} {port.code && `(${port.code})`}
+                          {shippingMethods.map((method) => (
+                            <SelectItem key={method.id} value={method.id}>
+                              {method.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="deliveryTermId" className="flex items-center">
+                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        交货条件
+                      </Label>
+                      <Select
+                        value={quotationData.deliveryTermId}
+                        onValueChange={(value) => setQuotationData({ ...quotationData, deliveryTermId: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="选择交货条件" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {deliveryTerms.map((term) => (
+                            <SelectItem key={term.id} value={term.id}>
+                              {term.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="deliveryTime" className="flex items-center">
+                        <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
+                        交货时间
+                      </Label>
+                      <Input
+                        id="deliveryTime"
+                        type="date"
+                        value={quotationData.deliveryTime}
+                        onChange={(e) => setQuotationData({ ...quotationData, deliveryTime: e.target.value })}
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="deliveryPlace" className="flex items-center">
+                        <MapPin className="w-4 h-4 mr-2 text-muted-foreground" />
+                        交货地点
+                      </Label>
+                      <Textarea
+                        id="deliveryPlace"
+                        value={quotationData.deliveryPlace}
+                        onChange={(e) => setQuotationData({ ...quotationData, deliveryPlace: e.target.value })}
+                        placeholder="完整的交货地址"
+                        rows={3}
+                      />
+                    </div>
+                    
+                    <div className="border-t pt-4 mt-4">
+                      <h3 className="text-lg font-medium mb-4 flex items-center">
+                        <svg className="w-5 h-5 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        付款信息
+                      </h3>
+                      
+                      <div className="mb-4 space-y-2">
+                        <Label htmlFor="paypalEmail" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                          </svg>
+                          PayPal邮箱
+                        </Label>
+                        <Select
+                          value={quotationData.paypalEmail}
+                          onValueChange={(value) => setQuotationData({ ...quotationData, paypalEmail: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择PayPal邮箱" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {paypalConfigs.map((config) => (
+                              <SelectItem key={config.id} value={config.email}>
+                                {config.email}
                               </SelectItem>
                             ))}
-                        </SelectContent>
-                      </Select>
-                      {quotationData.originPort && (
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {(() => {
-                            const port = ports.find(p => p.id === quotationData.originPort);
-                            return port ? `港口代码: ${port.code || 'N/A'}` : '';
-                          })()}
-                        </p>
-                      )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="bankInfoId" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path>
+                          </svg>
+                          银行转账信息
+                        </Label>
+                        <Select
+                          value={quotationData.bankInfoId}
+                          onValueChange={(value) => setQuotationData({ ...quotationData, bankInfoId: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="选择银行信息" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {bankInfoList.map((bank) => (
+                              <SelectItem key={bank.id} value={bank.id}>
+                                {bank.name} - {bank.beneficiaryName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {quotationData.bankInfoId && (
+                          <div className="mt-2 p-3 bg-secondary rounded-md border border-secondary/50">
+                            {(() => {
+                              const selectedBank = bankInfoList.find(bank => bank.id === quotationData.bankInfoId);
+                              return selectedBank ? (
+                                <div className="text-sm space-y-1">
+                                  <p><span className="font-medium">银行:</span> {selectedBank.name}</p>
+                                  <p><span className="font-medium">地址:</span> {selectedBank.address}</p>
+                                  <p><span className="font-medium">SWIFT:</span> {selectedBank.swiftCode}</p>
+                                  <p><span className="font-medium">受益人:</span> {selectedBank.beneficiaryName}</p>
+                                  <p><span className="font-medium">账户:</span> {selectedBank.accountNumber}</p>
+                                  {selectedBank.phoneNumber && <p><span className="font-medium">电话:</span> {selectedBank.phoneNumber}</p>}
+                                  {selectedBank.beneficiaryAddress && <p><span className="font-medium">受益人地址:</span> {selectedBank.beneficiaryAddress}</p>}
+                                </div>
+                              ) : null;
+                            })()}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="shippingMethodId" className="flex items-center">
-                      <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                      </svg>
-                      运输方式
-                    </Label>
-                    <Select
-                      value={quotationData.shippingMethodId}
-                      onValueChange={(value) => setQuotationData({ ...quotationData, shippingMethodId: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="选择运输方式" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {shippingMethods.map((method) => (
-                          <SelectItem key={method.id} value={method.id}>
-                            {method.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="deliveryTermId" className="flex items-center">
-                      <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                      </svg>
-                      交货条件
-                    </Label>
-                    <Select
-                      value={quotationData.deliveryTermId}
-                      onValueChange={(value) => setQuotationData({ ...quotationData, deliveryTermId: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="选择交货条件" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {deliveryTerms.map((term) => (
-                          <SelectItem key={term.id} value={term.id}>
-                            {term.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="deliveryTime" className="flex items-center">
-                      <Calendar className="w-4 h-4 mr-2 text-muted-foreground" />
-                      交货时间
-                    </Label>
-                    <Input
-                      id="deliveryTime"
-                      type="date"
-                      value={quotationData.deliveryTime}
-                      onChange={(e) => setQuotationData({ ...quotationData, deliveryTime: e.target.value })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="deliveryPlace" className="flex items-center">
-                      <MapPin className="w-4 h-4 mr-2 text-muted-foreground" />
-                      交货地点
-                    </Label>
-                    <Textarea
-                      id="deliveryPlace"
-                      value={quotationData.deliveryPlace}
-                      onChange={(e) => setQuotationData({ ...quotationData, deliveryPlace: e.target.value })}
-                      placeholder="完整的交货地址"
-                      rows={3}
-                    />
-                  </div>
-                  
-                  <div className="border-t pt-4 mt-4">
-                    <h3 className="text-lg font-medium mb-4 flex items-center">
-                      <svg className="w-5 h-5 mr-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                      </svg>
-                      付款信息
-                    </h3>
                     
-                    <div className="mb-4 space-y-2">
-                      <Label htmlFor="paypalEmail" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                        </svg>
-                        PayPal邮箱
-                      </Label>
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <Label className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                          </svg>
+                          付款条件
+                        </Label>
+                        <Button 
+                          variant="link" 
+                          className="text-sm p-0 h-auto text-blue-600 hover:text-blue-800"
+                          onClick={() => router.push('/settings/payment-terms')}
+                        >
+                          管理付款条件
+                        </Button>
+                      </div>
                       <Select
-                        value={quotationData.paypalEmail}
-                        onValueChange={(value) => setQuotationData({ ...quotationData, paypalEmail: value })}
+                        value={quotationData.paymentTermId}
+                        onValueChange={(value) => setQuotationData({ ...quotationData, paymentTermId: value })}
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder="选择PayPal邮箱" />
+                          <SelectValue placeholder="选择付款条件" />
                         </SelectTrigger>
                         <SelectContent>
-                          {paypalConfigs.map((config) => (
-                            <SelectItem key={config.id} value={config.email}>
-                              {config.email}
+                          {paymentTerms.map((term) => (
+                            <SelectItem key={term.id} value={term.id}>
+                              {term.name}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -1306,272 +1251,301 @@ export default function CreateQuotationWizardPage() {
                     </div>
                     
                     <div className="space-y-2">
-                      <Label htmlFor="bankInfoId" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path>
-                        </svg>
-                        银行转账信息
-                      </Label>
-                      <Select
-                        value={quotationData.bankInfoId}
-                        onValueChange={(value) => setQuotationData({ ...quotationData, bankInfoId: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="选择银行信息" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {bankInfoList.map((bank) => (
-                            <SelectItem key={bank.id} value={bank.id}>
-                              {bank.name} - {bank.beneficiaryName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {quotationData.bankInfoId && (
-                        <div className="mt-2 p-3 bg-secondary rounded-md border border-secondary/50">
-                          {(() => {
-                            const selectedBank = bankInfoList.find(bank => bank.id === quotationData.bankInfoId);
-                            return selectedBank ? (
-                              <div className="text-sm space-y-1">
-                                <p><span className="font-medium">银行:</span> {selectedBank.name}</p>
-                                <p><span className="font-medium">地址:</span> {selectedBank.address}</p>
-                                <p><span className="font-medium">SWIFT:</span> {selectedBank.swiftCode}</p>
-                                <p><span className="font-medium">受益人:</span> {selectedBank.beneficiaryName}</p>
-                                <p><span className="font-medium">账户:</span> {selectedBank.accountNumber}</p>
-                                {selectedBank.phoneNumber && <p><span className="font-medium">电话:</span> {selectedBank.phoneNumber}</p>}
-                                {selectedBank.beneficiaryAddress && <p><span className="font-medium">受益人地址:</span> {selectedBank.beneficiaryAddress}</p>}
-                              </div>
-                            ) : null;
-                          })()}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <Label className="flex items-center">
+                      <Label htmlFor="notes" className="flex items-center">
                         <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                         </svg>
-                        付款条件
+                        备注
                       </Label>
-                      <Button 
-                        variant="link" 
-                        className="text-sm p-0 h-auto text-blue-600 hover:text-blue-800"
-                        onClick={() => router.push('/settings/payment-terms')}
-                      >
-                        管理付款条件
-                      </Button>
+                      <Textarea
+                        id="notes"
+                        value={quotationData.notes}
+                        onChange={(e) => setQuotationData({ ...quotationData, notes: e.target.value })}
+                        placeholder="添加备注信息"
+                        rows={3}
+                      />
                     </div>
-                    <Select
-                      value={quotationData.paymentTermId}
-                      onValueChange={(value) => setQuotationData({ ...quotationData, paymentTermId: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="选择付款条件" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {paymentTerms.map((term) => (
-                          <SelectItem key={term.id} value={term.id}>
-                            {term.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="notes" className="flex items-center">
-                      <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                      </svg>
-                      备注
-                    </Label>
-                    <Textarea
-                      id="notes"
-                      value={quotationData.notes}
-                      onChange={(e) => setQuotationData({ ...quotationData, notes: e.target.value })}
-                      placeholder="添加备注信息"
-                      rows={3}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </>
             )}
 
             {/* 步骤2: 费用录入 */}
             {step === 2 && (
-              <Card className="sticky top-6">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Calculator className="w-5 h-5 mr-2 text-primary" />
-                    费用计算
-                  </CardTitle>
-                  <CardDescription>手动输入或自动计算各项费用</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="domesticFreight" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                        </svg>
-                        国内运费
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="domesticFreight"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.domesticFreight}
-                          onChange={(e) => setCostData({ ...costData, domesticFreight: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
+              <>
+                <Card className="sticky top-6">
+                  <CardHeader>
+                    <CardTitle>费用概览</CardTitle>
+                    <CardDescription>当前费用汇总</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {/* 显示重量、体积、距离等信息 */}
+                    <div className="mb-4 p-3 bg-muted rounded-md">
+                      <h4 className="font-medium mb-2">货物信息</h4>
+                      <div className="grid grid-cols-3 gap-2 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">总重量:</span>
+                          <span className="ml-1 font-medium">{totalWeight.toFixed(2)} kg</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">总体积:</span>
+                          <span className="ml-1 font-medium">{totalVolume.toFixed(2)} m³</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">距离:</span>
+                          <span className="ml-1 font-medium">{calcParams.distance.toLocaleString()} km</span>
+                        </div>
                       </div>
                     </div>
                     
-                    <div className="space-y-2">
-                      <Label htmlFor="internationalFreight" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        国际运费
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="internationalFreight"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.internationalFreight}
-                          onChange={(e) => setCostData({ ...costData, internationalFreight: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
+                    <div className="space-y-3">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">产品成本</span>
+                        <span>{quotationData.currency} {totalAmount.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">国内运费</span>
+                        <span>{quotationData.currency} {costData.domesticFreight.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">国际运费</span>
+                        <span>{quotationData.currency} {costData.internationalFreight.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">出口关税</span>
+                        <span>{quotationData.currency} {costData.exportDuty.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">进口关税</span>
+                        <span>{quotationData.currency} {costData.importDuty.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">保险费</span>
+                        <span>{quotationData.currency} {costData.insurance.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">手续费</span>
+                        <span>{quotationData.currency} {costData.handlingFee.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">其他费用</span>
+                        <span>{quotationData.currency} {costData.otherCosts.toFixed(2)}</span>
+                      </div>
+                      <div className="border-t pt-2 mt-2">
+                        <div className="flex justify-between font-semibold">
+                          <span>总成本</span>
+                          <span>
+                            {quotationData.currency} {(
+                              totalAmount + 
+                              costData.domesticFreight + 
+                              costData.internationalFreight + 
+                              costData.exportDuty + 
+                              costData.importDuty + 
+                              costData.insurance + 
+                              costData.handlingFee + 
+                              costData.otherCosts
+                            ).toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="sticky top-6">
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      <Calculator className="w-5 h-5 mr-2 text-primary" />
+                      费用计算
+                    </CardTitle>
+                    <CardDescription>手动输入或自动计算各项费用</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="domesticFreight" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                          </svg>
+                          国内运费
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="domesticFreight"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.domesticFreight}
+                            onChange={(e) => setCostData({ ...costData, domesticFreight: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="internationalFreight" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                          </svg>
+                          国际运费
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="internationalFreight"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.internationalFreight}
+                            onChange={(e) => setCostData({ ...costData, internationalFreight: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="exportDuty" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                          </svg>
+                          出口关税
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="exportDuty"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.exportDuty}
+                            onChange={(e) => setCostData({ ...costData, exportDuty: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="importDuty" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                          </svg>
+                          进口关税
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="importDuty"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.importDuty}
+                            onChange={(e) => setCostData({ ...costData, importDuty: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="insurance" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                          </svg>
+                          保险费
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="insurance"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.insurance}
+                            onChange={(e) => setCostData({ ...costData, insurance: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="handlingFee" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                          </svg>
+                          手续费
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="handlingFee"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.handlingFee}
+                            onChange={(e) => setCostData({ ...costData, handlingFee: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      <div className="space-y-2">
+                        <Label htmlFor="otherCosts" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                          </svg>
+                          其他费用
+                        </Label>
+                        <div className="relative">
+                          <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            id="otherCosts"
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={costData.otherCosts}
+                            onChange={(e) => setCostData({ ...costData, otherCosts: parseFloat(e.target.value) || 0 })}
+                            className="pl-8"
+                          />
+                        </div>
+                      </div>
+                      
+                      {/* 添加利润率输入框 */}
+                      <div className="space-y-2">
+                        <Label htmlFor="profitMargin" className="flex items-center">
+                          <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                          </svg>
+                          利润率 (%)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            id="profitMargin"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.1"
+                            value={profitMargin * 100}
+                            onChange={(e) => setProfitMargin(parseFloat(e.target.value) / 100 || 0)}
+                            className="pl-8"
+                          />
+                          <span className="absolute right-3 top-2.5 text-muted-foreground">%</span>
+                        </div>
                       </div>
                     </div>
                     
-                    <div className="space-y-2">
-                      <Label htmlFor="exportDuty" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                        </svg>
-                        出口关税
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="exportDuty"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.exportDuty}
-                          onChange={(e) => setCostData({ ...costData, exportDuty: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
-                      </div>
+                    <div className="pt-4 border-t">
+                      <Button 
+                        variant="outline" 
+                        className="w-full gap-2"
+                        onClick={handleAutoCalculate}
+                      >
+                        <Settings className="h-4 w-4" />
+                        自动计算费用
+                      </Button>
                     </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="importDuty" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                        </svg>
-                        进口关税
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="importDuty"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.importDuty}
-                          onChange={(e) => setCostData({ ...costData, importDuty: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="insurance" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
-                        </svg>
-                        保险费
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="insurance"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.insurance}
-                          onChange={(e) => setCostData({ ...costData, insurance: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="handlingFee" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        手续费
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="handlingFee"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.handlingFee}
-                          onChange={(e) => setCostData({ ...costData, handlingFee: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="otherCosts" className="flex items-center">
-                        <svg className="w-4 h-4 mr-2 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                        </svg>
-                        其他费用
-                      </Label>
-                      <div className="relative">
-                        <DollarSign className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                          id="otherCosts"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={costData.otherCosts}
-                          onChange={(e) => setCostData({ ...costData, otherCosts: parseFloat(e.target.value) || 0 })}
-                          className="pl-8"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="pt-4 border-t">
-                    <Button 
-                      variant="outline" 
-                      className="w-full gap-2"
-                      onClick={handleAutoCalculate}
-                    >
-                      <Settings className="h-4 w-4" />
-                      自动计算费用
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </>
             )}
 
             {/* 步骤3: 生成报价 */}
@@ -1601,22 +1575,32 @@ export default function CreateQuotationWizardPage() {
                     <div>
                       <h3 className="font-medium mb-2">产品项目</h3>
                       <div className="space-y-2 max-h-60 overflow-y-auto">
-                        {quotationItems.map((item) => (
-                          <div key={item.id} className="flex justify-between items-center p-2 bg-muted rounded-md">
-                            <div>
-                              <p className="font-medium text-sm">{item.productName}</p>
-                              <p className="text-xs text-muted-foreground">SKU: {item.sku}</p>
+                        {quotationItems.map((item) => {
+                          // 计算包含利润的单价和总价
+                          const unitPriceWithProfit = item.unitPrice * (1 + profitMargin);
+                          const totalAmountWithProfit = unitPriceWithProfit * item.quantity;
+                          
+                          return (
+                            <div key={item.id} className="flex justify-between items-center p-2 bg-muted rounded-md">
+                              <div>
+                                <p className="font-medium text-sm">{item.productName}</p>
+                                <p className="text-xs text-muted-foreground">SKU: {item.sku}</p>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-sm">{item.quantity} × {unitPriceWithProfit.toFixed(2)} {item.currency}</p>
+                                <p className="text-sm font-medium">{totalAmountWithProfit.toFixed(2)} {item.currency}</p>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <p className="text-sm">{item.quantity} × {item.unitPrice.toFixed(2)} {item.currency}</p>
-                              <p className="text-sm font-medium">{item.totalAmount.toFixed(2)} {item.currency}</p>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       <div className="flex justify-between items-center mt-2 pt-2 border-t">
                         <span className="font-medium">小计</span>
-                        <span className="font-medium">{totalAmount.toFixed(2)} {quotationData.currency}</span>
+                        <span className="font-medium">
+                          {calculatedPricingInfo 
+                            ? calculatedPricingInfo.finalTotalAmount.toFixed(2) 
+                            : totalAmount.toFixed(2)} {quotationData.currency}
+                        </span>
                       </div>
                     </div>
                     
