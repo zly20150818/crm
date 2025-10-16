@@ -108,7 +108,7 @@ export async function PUT(
         sku,
         description_en: description_en || '',
         description_cn: description_cn || '',
-        unitPrice: unitPrice || 0,
+        ...(unitPrice !== undefined && { unitPrice: unitPrice || 0 }),
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),

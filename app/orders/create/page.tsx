@@ -109,7 +109,11 @@ export default function CreateOrderPage() {
   );
 
   const handleCustomerSelect = (customer: any) => {
-    setOrderData({ ...orderData, customer, destinationCountry: customer.country });
+    setOrderData({ 
+      ...orderData, 
+      customer, 
+      destinationCountry: customer.country || "" // 添加默认值防止undefined
+    });
     setOpenCustomerPopover(false);
     setSearchCustomer("");
   };

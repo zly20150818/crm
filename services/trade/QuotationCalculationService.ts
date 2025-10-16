@@ -1,6 +1,7 @@
 // services/trade/QuotationCalculationService.ts
 
 import { TradeTerms, CostType, DocumentType } from '@/types/trade';
+import { exchangeRateService } from './ExchangeRateService';
 
 export interface CalculationParams {
   // 基础商品参数
@@ -57,18 +58,19 @@ export class QuotationCalculationService {
     destination: string
   }): number {
     // 根据体积计算体积重量（空运标准）
-    const volumeWeight = params.volume / 6000;
+    const volumeWeight = params.volume * 167; // 1m³ = 167kg (空运标准)
     const chargeableWeight = Math.max(params.weight, volumeWeight);
     
-    // 基础运费计算（根据距离）
+    // 基础运费计算（根据距离和运输方式）
     let baseRate = 0.8; // 默认费率 0.8元/kg
-    if (params.distance > 500) baseRate = 2.0;
-    else if (params.distance > 300) baseRate = 1.5;
-    else if (params.distance > 100) baseRate = 1.2;
+    if (params.distance > 1000) baseRate = 3.0; // 长距离
+    else if (params.distance > 500) baseRate = 2.0; // 中长距离
+    else if (params.distance > 300) baseRate = 1.5; // 中距离
+    else if (params.distance > 100) baseRate = 1.2; // 短距离
     
     const baseFreight = chargeableWeight * baseRate;
     const fuelSurcharge = baseFreight * 0.15; // 燃油附加费 15%
-    const handlingFee = Math.max(50, params.weight * 0.001); // 最低50元处理费
+    const handlingFee = Math.max(50, chargeableWeight * 0.1); // 处理费，最低50元
     
     return baseFreight + fuelSurcharge + handlingFee;
   }
@@ -98,6 +100,12 @@ export class QuotationCalculationService {
       case 'machinery':
         baseRate = 0.06; // 6% 机械产品税率
         break;
+      case 'chemicals':
+        baseRate = 0.10; // 10% 化学品税率
+        break;
+      case 'food':
+        baseRate = 0.15; // 15% 食品税率
+        break;
       default:
         baseRate = 0.05; // 默认税率
     }
@@ -111,6 +119,16 @@ export class QuotationCalculationService {
       case 'germany':
       case 'deutschland':
         baseRate = baseRate * 0.95; // 德国税率下调5%
+        break;
+      case 'uk':
+      case 'united kingdom':
+        baseRate = baseRate * 1.05; // 英国税率上浮5%
+        break;
+      case 'france':
+        baseRate = baseRate * 1.02; // 法国税率上浮2%
+        break;
+      case 'japan':
+        baseRate = baseRate * 0.98; // 日本税率下调2%
         break;
       default:
         // 其他国家使用基础税率
@@ -133,6 +151,11 @@ export class QuotationCalculationService {
       return baseAmount * 0.011;
     }
     
+    // DDP条件下保险费通常为基础金额的1.3%
+    if (tradeTerms === TradeTerms.DDP) {
+      return baseAmount * 0.013;
+    }
+    
     // FOB条件下客户通常自己购买保险，但我们可以提供作为参考
     // 或者对于其他条件，保险费为0
     return 0;
@@ -152,6 +175,9 @@ export class QuotationCalculationService {
     // 根据客户信用等级计算折扣
     let discount = 1.0;
     switch (customerCreditLevel.toUpperCase()) {
+      case 'AAA':
+        discount = 0.90; // AAA级客户 - 10%折扣
+        break;
       case 'AA':
         discount = 0.95; // AA级客户 - 5%折扣
         break;
@@ -184,23 +210,25 @@ export class QuotationCalculationService {
       return 0; // 非CIF和DDP条件下，国际运费由客户承担
     }
     
-    // 计算计费重量
-    const volumeWeight = volume / 1000; // 海运标准
+    // 计算计费重量（海运标准）
+    const volumeWeight = volume / 1000; // 1m³ = 1000kg (海运标准)
     const chargeableWeight = Math.max(weight, volumeWeight);
     
-    // 基础海运费率
+    // 基础海运费率（美元/kg）
     let baseRate = 2.0; // 2美元/kg
     
     // 根据距离调整费率
-    if (distance > 15000) baseRate = 2.5; // 超长距离
-    else if (distance > 10000) baseRate = 2.2; // 长距离
-    else if (distance > 5000) baseRate = 2.0; // 中距离
+    if (distance > 15000) baseRate = 3.0; // 超长距离
+    else if (distance > 10000) baseRate = 2.5; // 长距离
+    else if (distance > 5000) baseRate = 2.2; // 中长距离
+    else if (distance > 2000) baseRate = 2.0; // 中距离
     else baseRate = 1.8; // 短距离
     
     const baseFreight = chargeableWeight * baseRate;
     const fuelSurcharge = baseFreight * 0.12; // 燃油附加费 12%
+    const documentationFee = 50; // 文件费 50美元
     
-    return baseFreight + fuelSurcharge;
+    return baseFreight + fuelSurcharge + documentationFee;
   }
 
   /**
@@ -266,13 +294,8 @@ export class QuotationCalculationService {
       destination
     });
     
-    const exportDuty = this.calculateExportDuty(
-      totalProductCost,
-      productType,
-      destinationCountry
-    );
+    const exportDuty = this.calculateExportDuty(totalProductCost, productType, destinationCountry);
     
-    // 对于CIF和DDP，需要计算国际运费和保险费
     const internationalFreight = this.calculateInternationalFreight(
       weight,
       volume,
@@ -280,45 +303,65 @@ export class QuotationCalculationService {
       tradeTerms
     );
     
-    // 保险费基于产品成本+国内运费+国际运费
     const insurance = this.calculateInsurance(
       totalProductCost + domesticFreight + internationalFreight,
       tradeTerms
     );
     
-    // 进口关税（仅DDP）
     const importDuty = this.calculateImportDuty(
-      totalProductCost + domesticFreight + internationalFreight,
+      totalProductCost + domesticFreight + internationalFreight + insurance,
       destinationCountry,
       tradeTerms
     );
     
-    const handlingFee = this.calculateHandlingFee(
-      totalProductCost,
-      customerCreditLevel
-    );
+    // 计算手续费（根据客户信用等级）
+    let handlingFeeRate = 0.02; // 默认2%
+    switch (customerCreditLevel?.toUpperCase()) {
+      case 'AA': handlingFeeRate = 0.01; break; // AA级客户1%
+      case 'A': handlingFeeRate = 0.015; break; // A级客户1.5%
+      case 'B': handlingFeeRate = 0.025; break; // B级客户2.5%
+      case 'C': handlingFeeRate = 0.03; break; // C级客户3%
+      default: handlingFeeRate = 0.02;
+    }
     
-    // 其他费用（例如银行费用、文件处理费等）
-    const otherCosts = totalProductCost * 0.02; // 2%的其他费用
+    const handlingFee = (totalProductCost + domesticFreight + exportDuty + internationalFreight + insurance + importDuty) * handlingFeeRate;
+    
+    // 其他费用（固定值）
+    const otherCosts = 100; // 固定其他费用100美元
     
     // 计算总成本
-    const totalCost = 
-      totalProductCost + 
-      domesticFreight + 
-      exportDuty + 
-      internationalFreight + 
-      insurance + 
-      importDuty + 
-      handlingFee + 
-      otherCosts;
+    const totalCost = totalProductCost + domesticFreight + exportDuty + internationalFreight + insurance + importDuty + handlingFee + otherCosts;
     
-    // 计算利润率（这里假设目标利润率为15%）
-    const profitMargin = 0.15;
+    // 计算利润率（根据贸易条件和客户信用等级）
+    let profitMargin = 0.15; // 默认15%利润率
+    switch (tradeTerms) {
+      case TradeTerms.FOB: profitMargin = 0.15; break;
+      case TradeTerms.CIF: profitMargin = 0.12; break;
+      case TradeTerms.EXW: profitMargin = 0.18; break;
+      case TradeTerms.DDP: profitMargin = 0.10; break;
+      default: profitMargin = 0.15;
+    }
+    
+    // 根据客户信用等级调整利润率
+    switch (customerCreditLevel?.toUpperCase()) {
+      case 'AA': profitMargin += 0.02; break; // AA级客户增加2%
+      case 'A': profitMargin += 0.01; break; // A级客户增加1%
+      case 'B': profitMargin -= 0.01; break; // B级客户减少1%
+      case 'C': profitMargin -= 0.02; break; // C级客户减少2%
+      default: break;
+    }
+    
+    // 确保利润率不低于5%
+    profitMargin = Math.max(profitMargin, 0.05);
+    
+    // 计算利润金额
     const profitAmount = totalCost * profitMargin;
+    
+    // 计算总报价金额
     const totalAmount = totalCost + profitAmount;
     
-    // 生成成本分解
-    const costBreakdown: CostBreakdownItem[] = [
+    // 成本分解项
+    const costBreakdown = [
       {
         id: `cost_${Date.now()}_product`,
         costType: CostType.PRODUCT_COST,

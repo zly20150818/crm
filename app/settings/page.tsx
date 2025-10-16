@@ -11,12 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MainLayout } from "@/components/layout/main-layout"
 import { useTheme } from "next-themes"
 import { useState } from "react"
-import { Settings, Bell, Shield, Database, Mail, Palette, Globe, Save } from "lucide-react"
+import { Settings, Bell, Shield, Database, Mail, Palette, Globe, Save, CreditCard } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 export default function SettingsPage() {
 
   const { theme, setTheme } = useTheme()
   const [language, setLanguage] = useState<"en" | "zh">("en")
+  const router = useRouter()
 
   return (
     <MainLayout>

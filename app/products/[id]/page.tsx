@@ -138,13 +138,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const handleSave = async () => {
     if (!editedProduct) return;
 
+    // 创建一个新对象，将price字段映射为unitPrice字段发送给API
+    // 确保即使price为undefined也使用product.price作为默认值
+    const productData = {
+      ...editedProduct,
+      unitPrice: editedProduct.price !== undefined ? editedProduct.price : product?.price
+    };
+    
+    // 删除price字段，因为我们已经将其映射为unitPrice
+    delete (productData as any).price;
+
     try {
       const response = await fetch(`/api/products/${resolvedParams.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(editedProduct),
+        body: JSON.stringify(productData),
       });
 
       const data = await response.json();
@@ -540,30 +550,57 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                     </div>
                     
-                    <div className="space-y-2">
-                      <Label htmlFor="price">单价</Label>
-                      <Input
-                        id="price"
-                        type="number"
-                        value={editedProduct?.price || 0}
-                        onChange={(e) => handleInputChange('price', parseFloat(e.target.value) || 0)}
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label htmlFor="isActive">是否活跃</Label>
-                      <Select 
-                        value={editedProduct?.isActive !== undefined ? (editedProduct?.isActive ? "true" : "false") : "true"} 
-                        onValueChange={(value) => handleInputChange('isActive', value === "true")}
-                      >
-                        <SelectTrigger id="isActive">
-                          <SelectValue placeholder="选择状态" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="true">活跃</SelectItem>
-                          <SelectItem value="false">不活跃</SelectItem>
-                        </SelectContent>
-                      </Select>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="price">单价</Label>
+                        <Input
+                          id="price"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={editedProduct?.price !== undefined ? editedProduct.price : ''}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            // 允许空值
+                            if (value === '') {
+                              handleInputChange('price', null);
+                            } else {
+                              // 检查是否为有效数字且非负
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('price', numValue);
+                              }
+                            }
+                          }}
+                          onBlur={(e) => {
+                            // 失去焦点时格式化数值
+                            const value = e.target.value;
+                            if (value !== '') {
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('price', parseFloat(numValue.toFixed(2)));
+                              } else {
+                                handleInputChange('price', null);
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="isActive">是否活跃</Label>
+                        <Select 
+                          value={editedProduct?.isActive !== undefined ? (editedProduct?.isActive ? "true" : "false") : "true"} 
+                          onValueChange={(value) => handleInputChange('isActive', value === "true")}
+                        >
+                          <SelectTrigger id="isActive">
+                            <SelectValue placeholder="选择状态" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="true">活跃</SelectItem>
+                            <SelectItem value="false">不活跃</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                     
                     {/* 新增字段 */}
@@ -573,9 +610,34 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                         <Input
                           id="weight"
                           type="number"
-                          step="0.01"
+                          step="0.001"
+                          min="0"
                           value={editedProduct?.weight ?? ''}
-                          onChange={(e) => handleInputChange('weight', e.target.value ? parseFloat(e.target.value) : null)}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            // 允许空值
+                            if (value === '') {
+                              handleInputChange('weight', null);
+                            } else {
+                              // 检查是否为有效数字且非负
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('weight', numValue);
+                              }
+                            }
+                          }}
+                          onBlur={(e) => {
+                            // 失去焦点时格式化数值
+                            const value = e.target.value;
+                            if (value !== '') {
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('weight', parseFloat(numValue.toFixed(3)));
+                              } else {
+                                handleInputChange('weight', null);
+                              }
+                            }
+                          }}
                           placeholder="请输入产品重量"
                         />
                       </div>
@@ -585,8 +647,33 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                           id="volume"
                           type="number"
                           step="0.001"
+                          min="0"
                           value={editedProduct?.volume ?? ''}
-                          onChange={(e) => handleInputChange('volume', e.target.value ? parseFloat(e.target.value) : null)}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            // 允许空值
+                            if (value === '') {
+                              handleInputChange('volume', null);
+                            } else {
+                              // 检查是否为有效数字且非负
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('volume', numValue);
+                              }
+                            }
+                          }}
+                          onBlur={(e) => {
+                            // 失去焦点时格式化数值
+                            const value = e.target.value;
+                            if (value !== '') {
+                              const numValue = parseFloat(value);
+                              if (!isNaN(numValue) && numValue >= 0) {
+                                handleInputChange('volume', parseFloat(numValue.toFixed(3)));
+                              } else {
+                                handleInputChange('volume', null);
+                              }
+                            }
+                          }}
                           placeholder="请输入产品体积"
                         />
                       </div>

@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MainLayout } from "@/components/layout/main-layout"
-import { Search, Plus, Users, Globe, Phone, Mail, MapPin, Building, Upload, Download, MoreHorizontal, Eye, Edit } from "lucide-react"
+import { Search, Plus, Users, Globe, Phone, Mail, MapPin, Building, Upload, Download, MoreHorizontal, Eye, Edit, Trash2, AlertTriangle } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { toast } from "@/components/ui/use-toast"
 import * as XLSX from "xlsx"
@@ -79,6 +79,7 @@ export default function CustomersPage() {
   const [allCustomers, setAllCustomers] = useState<Customer[]>([]); // 存储所有客户数据
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [duplicateGroups, setDuplicateGroups] = useState<Customer[][]>([]); // 存储重复客户组
 
   // 获取客户数据
   const fetchCustomers = useCallback(async () => {
@@ -103,6 +104,47 @@ export default function CustomersPage() {
       toast({
         title: "错误",
         description: "获取客户列表时发生错误",
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // 检测重复客户
+  const findDuplicateCustomers = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/customers/duplicates');
+      const data = await response.json();
+      
+      if (response.ok) {
+        setDuplicateGroups(data.duplicates);
+        if (data.duplicates.length > 0) {
+          toast({
+            title: "发现重复客户",
+            description: `检测到 ${data.duplicates.length} 组可能重复的客户，请检查并处理`,
+            variant: "destructive"
+          });
+        } else {
+          toast({
+            title: "未发现重复客户",
+            description: "客户数据整洁，没有发现重复项"
+          });
+        }
+      } else {
+        console.error("检测重复客户失败:", data.error);
+        toast({
+          title: "检测失败",
+          description: "检测重复客户时发生错误",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error("检测重复客户时出错:", error);
+      toast({
+        title: "检测失败",
+        description: "检测重复客户时发生错误",
         variant: "destructive"
       });
     } finally {
@@ -315,6 +357,15 @@ export default function CustomersPage() {
             <p className="text-muted-foreground">管理外贸客户信息</p>
           </div>
           <div className="flex space-x-2">
+            {/* 添加重复客户检测按钮 */}
+            <Button 
+              variant="outline" 
+              onClick={findDuplicateCustomers}
+              disabled={loading}
+            >
+              <AlertTriangle className="h-4 w-4 mr-2" />
+              检测重复
+            </Button>
             <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
               <Upload className="h-4 w-4 mr-2" />
               导入
@@ -634,6 +685,48 @@ export default function CustomersPage() {
                             拨打电话
                           </DropdownMenuItem>
                           <DropdownMenuItem>查看订单</DropdownMenuItem>
+                          <DropdownMenuItem 
+                            onClick={async () => {
+                              if (confirm(`确定要删除客户 "${customer.name}" 吗？此操作不可撤销。`)) {
+                                try {
+                                  const response = await fetch(`/api/customers/${customer.id}`, {
+                                    method: 'DELETE',
+                                  });
+                                  
+                                  if (response.ok) {
+                                    // 从列表中移除已删除的客户
+                                    const updatedCustomers = customers.filter(c => c.id !== customer.id);
+                                    const updatedAllCustomers = allCustomers.filter(c => c.id !== customer.id);
+                                    setCustomers(updatedCustomers);
+                                    setAllCustomers(updatedAllCustomers);
+                                    
+                                    toast({
+                                      title: "删除成功",
+                                      description: `客户 "${customer.name}" 已被删除`
+                                    });
+                                  } else {
+                                    const errorData = await response.json();
+                                    toast({
+                                      title: "删除失败",
+                                      description: errorData.error || "删除客户时发生错误",
+                                      variant: "destructive"
+                                    });
+                                  }
+                                } catch (error) {
+                                  console.error('删除客户时出错:', error);
+                                  toast({
+                                    title: "删除失败",
+                                    description: "删除客户时发生错误",
+                                    variant: "destructive"
+                                  });
+                                }
+                              }
+                            }}
+                            className="text-red-600 focus:text-red-600"
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            删除客户
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

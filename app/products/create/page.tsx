@@ -347,13 +347,92 @@ export default function CreateProductPage() {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
+                    <Label htmlFor="price">单价</Label>
+                    <Input
+                      id="price"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={formData.unitPrice}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // 允许空值
+                        if (value === '') {
+                          handleInputChange('unitPrice', value);
+                        } else {
+                          // 检查是否为有效数字且非负
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('unitPrice', value);
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // 失去焦点时格式化数值
+                        const value = e.target.value;
+                        if (value !== '') {
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('unitPrice', parseFloat(numValue.toFixed(2)).toString());
+                          } else {
+                            handleInputChange('unitPrice', '');
+                          }
+                        }
+                      }}
+                      placeholder="输入单价"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="product-status">状态</Label>
+                    <Select 
+                      value={formData.isActive} 
+                      onValueChange={(value) => handleInputChange('isActive', value)}
+                    >
+                      <SelectTrigger id="product-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="true">活跃</SelectItem>
+                        <SelectItem value="false">不活跃</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
                     <Label htmlFor="weight">重量 (kg)</Label>
                     <Input
                       id="weight"
                       type="number"
-                      step="0.01"
+                      step="0.001"
+                      min="0"
                       value={formData.weight}
-                      onChange={(e) => handleInputChange('weight', e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // 允许空值
+                        if (value === '') {
+                          handleInputChange('weight', value);
+                        } else {
+                          // 检查是否为有效数字且非负
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('weight', value);
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // 失去焦点时格式化数值
+                        const value = e.target.value;
+                        if (value !== '') {
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('weight', parseFloat(numValue.toFixed(3)).toString());
+                          } else {
+                            handleInputChange('weight', '');
+                          }
+                        }
+                      }}
                       placeholder="输入产品重量"
                     />
                   </div>
@@ -363,8 +442,33 @@ export default function CreateProductPage() {
                       id="volume"
                       type="number"
                       step="0.001"
+                      min="0"
                       value={formData.volume}
-                      onChange={(e) => handleInputChange('volume', e.target.value)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // 允许空值
+                        if (value === '') {
+                          handleInputChange('volume', value);
+                        } else {
+                          // 检查是否为有效数字且非负
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('volume', value);
+                          }
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // 失去焦点时格式化数值
+                        const value = e.target.value;
+                        if (value !== '') {
+                          const numValue = parseFloat(value);
+                          if (!isNaN(numValue) && numValue >= 0) {
+                            handleInputChange('volume', parseFloat(numValue.toFixed(3)).toString());
+                          } else {
+                            handleInputChange('volume', '');
+                          }
+                        }
+                      }}
                       placeholder="输入产品体积"
                     />
                   </div>
@@ -378,33 +482,6 @@ export default function CreateProductPage() {
                     onChange={(e) => handleInputChange('hsCode', e.target.value)}
                     placeholder="输入HS编码"
                   />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="price">单价</Label>
-                  <Input
-                    id="price"
-                    type="number"
-                    value={formData.unitPrice}
-                    onChange={(e) => handleInputChange('unitPrice', e.target.value)}
-                    placeholder="输入单价"
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="product-status">状态</Label>
-                  <Select 
-                    value={formData.isActive} 
-                    onValueChange={(value) => handleInputChange('isActive', value)}
-                  >
-                    <SelectTrigger id="product-status">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="true">活跃</SelectItem>
-                      <SelectItem value="false">不活跃</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
               </CardContent>
             </Card>

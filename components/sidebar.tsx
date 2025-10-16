@@ -20,9 +20,14 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Building2,
   Bot,
+  Truck,
+  Database,
+  Package as PackageIcon,
 } from "lucide-react"
+import { useState } from "react"
 
 const menuItems = [
   {
@@ -91,6 +96,58 @@ const menuItems = [
     icon: TrendingUp,
   },
   {
+    title: "配置",
+    href: "/settings/config",
+    icon: Settings,
+    children: [
+      {
+        title: "付款条件",
+        href: "/settings/payment-terms",
+        icon: CreditCard,
+      },
+      {
+        title: "装运港",
+        href: "/settings/origin-ports",
+        icon: Database,
+      },
+      {
+        title: "目的港",
+        href: "/settings/destination-ports",
+        icon: Database,
+      },
+      {
+        title: "运输方式",
+        href: "/settings/shipping-methods",
+        icon: Truck,
+      },
+      {
+        title: "交货条件",
+        href: "/settings/delivery-terms",
+        icon: PackageIcon,
+      },
+      {
+        title: "银行信息",
+        href: "/settings/bank-info",
+        icon: CreditCard,
+      },
+      {
+        title: "PayPal配置",
+        href: "/settings/paypal",
+        icon: CreditCard,
+      },
+      {
+        title: "出口方信息",
+        href: "/settings/exporter-info",
+        icon: Building2,
+      },
+      {
+        title: "汇率管理",
+        href: "/settings/exchange-rates",
+        icon: TrendingUp,
+      },
+    ]
+  },
+  {
     title: "系统设置",
     href: "/settings",
     icon: Settings,
@@ -104,7 +161,14 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const pathname = usePathname()
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({})
   
+  const toggleMenu = (title: string) => {
+    setOpenMenus(prev => ({
+      ...prev,
+      [title]: !prev[title]
+    }))
+  }
 
   return (
     <div
@@ -132,17 +196,55 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           {menuItems.map((item) => {
             const Icon = item.icon
             const isActive = pathname === item.href
-
+            const hasChildren = item.children && item.children.length > 0
+            
             return (
-              <Link key={item.href} href={item.href}>
-                <Button
-                  variant={isActive ? "secondary" : "ghost"}
-                  className={cn("w-full justify-start", collapsed ? "px-2" : "px-3", isActive && "bg-secondary")}
-                >
-                  <Icon className="h-4 w-4" />
-                  {!collapsed && <span className="ml-3">{item.title}</span>}
-                </Button>
-              </Link>
+              <div key={item.href}>
+                <Link href={item.href}>
+                  <Button
+                    variant={isActive && !hasChildren ? "secondary" : "ghost"}
+                    className={cn("w-full justify-start", collapsed ? "px-2" : "px-3", isActive && !hasChildren && "bg-secondary")}
+                    onClick={() => hasChildren && toggleMenu(item.title)}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {!collapsed && (
+                      <>
+                        <span className="ml-3">{item.title}</span>
+                        {hasChildren && (
+                          <ChevronDown 
+                            className={cn(
+                              "ml-auto h-4 w-4 transition-transform",
+                              openMenus[item.title] ? "rotate-180" : ""
+                            )} 
+                          />
+                        )}
+                      </>
+                    )}
+                  </Button>
+                </Link>
+                
+                {/* 子菜单 */}
+                {hasChildren && !collapsed && openMenus[item.title] && (
+                  <div className="ml-8 mt-1 space-y-1">
+                    {item.children?.map((child) => {
+                      const ChildIcon = child.icon
+                      const isChildActive = pathname === child.href
+                      
+                      return (
+                        <Link key={child.href} href={child.href}>
+                          <Button
+                            variant={isChildActive ? "secondary" : "ghost"}
+                            className={cn("w-full justify-start px-3", isChildActive && "bg-secondary")}
+                          >
+                            <ChildIcon className="h-4 w-4" />
+                            <span className="ml-3">{child.title}</span>
+                          </Button>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
         </nav>

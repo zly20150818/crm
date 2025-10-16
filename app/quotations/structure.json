@@ -21,6 +21,11 @@
       "path": "/quotations/[id]/edit",
       "name": "编辑报价",
       "component": "EditQuotationPage"
+    },
+    {
+      "path": "/quotations/create/wizard",
+      "name": "多步骤创建报价",
+      "component": "CreateQuotationWizardPage"
     }
   ]
 }

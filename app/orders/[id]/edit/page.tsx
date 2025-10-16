@@ -159,7 +159,7 @@ export default function EditOrderPage({ params }: { params: Promise<{ id: string
     setOrderData({ 
       ...orderData, 
       customer, 
-      destinationCountry: customer.country 
+      destinationCountry: customer.country || "" // 添加默认值防止undefined
     });
     setOpenCustomerPopover(false);
     setSearchCustomer("");

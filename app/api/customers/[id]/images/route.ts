@@ -70,7 +70,7 @@ export async function POST(
       where: { id: customerId },
       data: { 
         companyLogo: imageUrl 
-      }
+      } as any
     });
     
     return NextResponse.json({ 
@@ -127,7 +127,7 @@ export async function DELETE(
       where: { id: customerId },
       data: { 
         companyLogo: null
-      }
+      } as any
     });
     
     return NextResponse.json({ 
