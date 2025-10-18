@@ -136,28 +136,7 @@ export function CustomerSelector({
         </PopoverContent>
       </Popover>
       
-      {selectedCustomer && (
-        <div className="mt-4 p-4 bg-secondary/30 rounded-lg border border-secondary/50">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label className="text-xs text-muted-foreground uppercase">公司</Label>
-              <div className="font-medium">{selectedCustomer.company_cn || selectedCustomer.company_en}</div>
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground uppercase">国家</Label>
-              <div className="font-medium">{selectedCustomer.country}</div>
-            </div>
-            <div>
-              <Label className="text-xs text-muted-foreground uppercase">信用等级</Label>
-              <div className="font-medium">
-                <Badge variant={selectedCustomer.creditLevel === 'AA' ? 'success' : selectedCustomer.creditLevel === 'A' ? 'default' : selectedCustomer.creditLevel === 'B' ? 'warning' : 'destructive'}>
-                  {selectedCustomer.creditLevel || 'N/A'}
-                </Badge>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+     
     </div>
   );
 }

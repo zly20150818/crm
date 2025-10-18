@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, description, isActive } = body;
+    const { name, name_en, description, description_en, isActive } = body;
 
     // 验证必填字段
     if (!name) {
@@ -42,7 +42,9 @@ export async function POST(request: Request) {
     const shippingMethod = await prisma.shippingMethod.create({
       data: {
         name,
+        name_en: name_en || null,
         description: description || '',
+        description_en: description_en || null,
         isActive: isActive !== undefined ? isActive : true,
       },
     });
@@ -74,7 +76,7 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const { name, description, isActive } = body;
+    const { name, name_en, description, description_en, isActive } = body;
 
     // 验证必填字段
     if (!name) {
@@ -88,7 +90,9 @@ export async function PUT(request: Request) {
       where: { id },
       data: {
         name,
+        name_en: name_en || null,
         description: description || '',
+        description_en: description_en || null,
         isActive: isActive !== undefined ? isActive : true,
       },
     });

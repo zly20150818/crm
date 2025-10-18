@@ -47,7 +47,7 @@ import {
 
 interface Product {
   id: string;
-  name_cn?: string;
+  name?: string;
   name_en?: string;
   sku: string;
   unitPrice: number;
@@ -82,14 +82,14 @@ export function ProductSelector({
 
   // Filter products based on search term
   const filteredProducts = products.filter(product =>
-    product.name_cn?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    product.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     product.name_en?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     product.sku.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   // Filter products for popover
   const filteredPopoverProducts = products.filter(product =>
-    product.name_cn?.toLowerCase().includes(searchProduct.toLowerCase()) ||
+    product.name?.toLowerCase().includes(searchProduct.toLowerCase()) ||
     product.name_en?.toLowerCase().includes(searchProduct.toLowerCase()) ||
     product.sku.toLowerCase().includes(searchProduct.toLowerCase())
   );
@@ -186,11 +186,11 @@ export function ProductSelector({
                       {filteredPopoverProducts.map((product) => (
                         <CommandItem
                           key={product.id}
-                          value={product.name_cn || product.name_en || product.sku}
+                          value={product.name || product.name_en || product.sku}
                           onSelect={() => handleProductSelect(product)}
                         >
                           <div>
-                            <div>{product.name_cn || product.name_en}</div>
+                            <div>{product.name || product.name_en}</div>
                             <div className="text-xs text-muted-foreground">SKU: {product.sku}</div>
                           </div>
                         </CommandItem>
@@ -227,7 +227,7 @@ export function ProductSelector({
                 <TableBody>
                   {selectedProducts.map((product) => (
                     <TableRow key={`selected-${product.id}`}>
-                      <TableCell>{product.name_cn || product.name_en}</TableCell>
+                      <TableCell>{product.name || product.name_en}</TableCell>
                       <TableCell>{product.sku}</TableCell>
                       <TableCell>{product.unitPrice.toFixed(2)}</TableCell>
                       <TableCell>
@@ -283,7 +283,7 @@ export function ProductSelector({
                         />
                       </TableCell>
                       <TableCell>
-                        <div>{product.name_cn || product.name_en}</div>
+                        <div>{product.name || product.name_en}</div>
                         <div className="text-xs text-muted-foreground">
                           {product.unit}
                         </div>

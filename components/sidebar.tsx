@@ -26,6 +26,8 @@ import {
   Truck,
   Database,
   Package as PackageIcon,
+  PanelLeft,
+  PanelRight
 } from "lucide-react"
 import { useState } from "react"
 
@@ -186,7 +188,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </div>
         )}
         <Button variant="ghost" size="icon" onClick={onToggle} className="h-8 w-8">
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          {collapsed ? <PanelRight className="h-4 w-4" /> : <PanelLeft className="h-4 w-4" />}
         </Button>
       </div>
 
@@ -208,17 +210,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
                   >
                     <Icon className="h-4 w-4" />
                     {!collapsed && (
-                      <>
-                        <span className="ml-3">{item.title}</span>
-                        {hasChildren && (
-                          <ChevronDown 
-                            className={cn(
-                              "ml-auto h-4 w-4 transition-transform",
-                              openMenus[item.title] ? "rotate-180" : ""
-                            )} 
-                          />
-                        )}
-                      </>
+                      <span className="ml-3">{item.title}</span>
                     )}
                   </Button>
                 </Link>

@@ -20,10 +20,10 @@ import * as XLSX from "xlsx"
 type Product = {
   id: string;
   name_en: string;
-  name_cn: string;
+  name: string;
   category: string;
   description_en: string;
-  description_cn: string;
+  description: string;
   price: number;
   minInvestment: number;
   riskLevel: string;
@@ -43,6 +43,7 @@ type Product = {
 type Category = {
   id: string;
   name: string;
+  name_en: string | null;
   description: string;
   productCount: number;
   createdAt: Date;
@@ -115,8 +116,8 @@ function useProducts() {
 
 export default function ProductsPage() {
   const router = useRouter();
-  type CategoryOption = { id: string; name?: string; name_cn: string; name_en?: string | null };
-  const [categories, setCategories] = useState<CategoryOption[]>([{ id: 'all', name_cn: '全部', name_en: 'All' }]);
+  type CategoryOption = { id: string; name?: string; name_en?: string | null };
+  const [categories, setCategories] = useState<CategoryOption[]>([{ id: 'all', name: '全部', name_en: 'All' }]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("全部");
@@ -143,28 +144,28 @@ export default function ProductsPage() {
         const data = await response.json();
         
         if (response.ok) {
-          const options: CategoryOption[] = data.map((cat: any) => ({ id: cat.id, name_cn: cat.name_cn, name_en: cat.name_en }));
-          setCategories([{ id: 'all', name_cn: '全部', name_en: 'All' }, ...options]);
+          const options: CategoryOption[] = data.map((cat: any) => ({ id: cat.id, name: cat.name, name_en: cat.name_en }));
+          setCategories([{ id: 'all', name: '全部', name_en: 'All' }, ...options]);
         } else {
           console.error("获取产品类别失败:", data.error);
           // 如果API失败，使用默认类别（包含中英文占位）
           setCategories([
-            { id: 'all', name_cn: '全部', name_en: 'All' },
-            { id: 'auto', name_cn: '汽车配件', name_en: 'Automotive' },
-            { id: 'lighting', name_cn: '照明设备', name_en: 'Lighting' },
-            { id: 'electronics', name_cn: '电子产品', name_en: 'Electronics' },
-            { id: 'machinery', name_cn: '机械设备', name_en: 'Machinery' },
+            { id: 'all', name: '全部', name_en: 'All' },
+            { id: 'auto', name: '汽车配件', name_en: 'Automotive' },
+            { id: 'lighting', name: '照明设备', name_en: 'Lighting' },
+            { id: 'electronics', name: '电子产品', name_en: 'Electronics' },
+            { id: 'machinery', name: '机械设备', name_en: 'Machinery' },
           ]);
         }
       } catch (error) {
         console.error("获取产品类别时出错:", error);
         // 如果出错，使用默认类别（包含中英文占位）
         setCategories([
-          { id: 'all', name_cn: '全部', name_en: 'All' },
-          { id: 'auto', name_cn: '汽车配件', name_en: 'Automotive' },
-          { id: 'lighting', name_cn: '照明设备', name_en: 'Lighting' },
-          { id: 'electronics', name_cn: '电子产品', name_en: 'Electronics' },
-          { id: 'machinery', name_cn: '机械设备', name_en: 'Machinery' },
+          { id: 'all', name: '全部', name_en: 'All' },
+          { id: 'auto', name: '汽车配件', name_en: 'Automotive' },
+          { id: 'lighting', name: '照明设备', name_en: 'Lighting' },
+          { id: 'electronics', name: '电子产品', name_en: 'Electronics' },
+          { id: 'machinery', name: '机械设备', name_en: 'Machinery' },
         ]);
       } finally {
         setLoadingCategories(false);
@@ -397,66 +398,10 @@ export default function ProductsPage() {
           </div>
         </div>
 
-        {/* Product Statistics */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">产品总数</CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{pagination.total}</div>
-              <p className="text-xs text-muted-foreground">可用产品</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">上架产品</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{products.filter((p) => p.status === "活跃" || p.status === "Active").length}</div>
-              <p className="text-xs text-muted-foreground">当前上架</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">客户总数</CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{products.reduce((sum, p) => sum + p.clients, 0)}</div>
-              <p className="text-xs text-muted-foreground">所有产品客户数</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">管理资产总额</CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                ${Math.round(products.reduce((sum, p) => sum + p.totalInvested, 0) / 1000000).toFixed(1)}M
-              </div>
-              <p className="text-xs text-muted-foreground">管理资产</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">有图产品</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{products.filter((p) => p.images && p.images.length > 0).length}</div>
-              <p className="text-xs text-muted-foreground">已上传图片</p>
-            </CardContent>
-          </Card>
-        </div>
-
         {/* Products Management */}
         <Card>
           <CardHeader>
-            <CardTitle>产品管理</CardTitle>
+            <CardTitle>产品列表</CardTitle>
             <CardDescription>管理外贸产品</CardDescription>
           </CardHeader>
           <CardContent>
@@ -479,8 +424,8 @@ export default function ProductsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.name_cn}>
-                      {category.name_cn}
+                    <SelectItem key={category.id} value={category.name || ''}>
+                      {category.name || category.name_en || '未命名'}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -518,8 +463,8 @@ export default function ProductsPage() {
                     </TableCell>
                     <TableCell>
                       <div>
-                        <p className="font-medium">{product.name_cn}</p>
-                        <p className="text-sm text-muted-foreground">{product.description_cn}</p>
+                        <p className="font-medium">{product.name}</p>
+                        <p className="text-sm text-muted-foreground">{product.description}</p>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -702,7 +647,7 @@ export default function ProductsPage() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {categories.slice(1).map((category) => {
-                const displayName = category.name_cn;
+                const displayName = category.name || ''; // 修复：提供默认值
                 const categoryProducts = products.filter((p) => 
                   p.category.toLowerCase().includes(displayName.toLowerCase())
                 );

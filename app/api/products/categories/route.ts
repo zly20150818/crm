@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     
     if (search) {
       whereClause.OR = [
-        { name_cn: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search, mode: 'insensitive' } },
         { name_en: { contains: search, mode: 'insensitive' } },
         { description: { contains: search, mode: 'insensitive' } },
       ];
@@ -30,9 +30,7 @@ export async function GET(request: NextRequest) {
     // 转换数据以匹配前端期望的格式
     const formattedCategories = categories.map((category: any) => ({
       id: category.id,
-      // 为了前端兼容，额外返回 name = name_cn
-      name: category.name_cn,
-      name_cn: category.name_cn,
+      name: category.name,
       name_en: category.name_en || null,
       description: category.description || '',
       productCount: category.products.length,
@@ -56,11 +54,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name_cn, name_en, description } = body;
+    const { name, name_en, description } = body;
 
     const newCategory = await prisma.productCategory.create({
       data: {
-        name_cn,
+        name,
         name_en: name_en || null,
         description: description || '',
       },
@@ -82,7 +80,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, name_cn, name_en, description } = body;
+    const { id, name, name_en, description } = body;
 
     // 检查分类是否存在
     const existingCategory = await prisma.productCategory.findUnique({
@@ -99,7 +97,7 @@ export async function PUT(request: NextRequest) {
     const updatedCategory = await prisma.productCategory.update({
       where: { id },
       data: {
-        name_cn,
+        name,
         name_en: name_en || null,
         description: description || '',
       },

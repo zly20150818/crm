@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
         return (
           (customer1.email && customer2.email && customer1.email.toLowerCase() === customer2.email.toLowerCase()) ||
           (customer1.company_en && customer2.company_en && customer1.company_en.toLowerCase() === customer2.company_en.toLowerCase()) ||
-          (customer1.company_cn && customer2.company_cn && customer1.company_cn.toLowerCase() === customer2.company_cn.toLowerCase()) ||
+          (customer1.company && customer2.company && customer1.company.toLowerCase() === customer2.company.toLowerCase()) ||
           (customer1.phone && customer2.phone && customer1.phone === customer2.phone)
         );
       });
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
           id: customer1.id,
           name: customer1.name,
           company_en: customer1.company_en || '',
-          company_cn: customer1.company_cn || '',
+          company: customer1.company || '',
           phone: customer1.phone || '',
           email: customer1.email || '',
           country: customer1.country || '',
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
           id: customer.id,
           name: customer.name,
           company_en: customer.company_en || '',
-          company_cn: customer.company_cn || '',
+          company: customer.company || '',
           phone: customer.phone || '',
           email: customer.email || '',
           country: customer.country || '',

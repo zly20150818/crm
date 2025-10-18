@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
       ID: customer.id,
       客户姓名: customer.name,
       公司名称_EN: customer.company_en || '',
-      公司名称_CN: customer.company_cn || '',
+      公司名称: customer.company || '',
       电话: customer.phone || '',
       邮箱: customer.email || '',
       国家: customer.country || '',

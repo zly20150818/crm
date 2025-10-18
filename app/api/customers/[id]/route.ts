@@ -33,7 +33,7 @@ export async function GET(
       id: customer.id,
       name: customer.name,
       company_en: customer.company_en || '',
-      company_cn: customer.company_cn || '',
+      company: customer.company || '',
       phone: customer.phone || '',
       email: customer.email || '',
       country: customer.country || '',
@@ -81,12 +81,12 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await request.json();
-    const { name, company_en, company_cn, phone, email, country, address, creditLevel, taxId, currency, language, notes, avatar, companyLogo } = body;
+    const { name, company_en, company, phone, email, country, address, creditLevel, taxId, currency, language, notes, avatar, companyLogo } = body;
 
     const updateData: any = {
       name,
       company_en: company_en || null,
-      company_cn: company_cn || null,
+      company: company || null,
       phone: phone || null,
       email: email || null,
       country: country || null,

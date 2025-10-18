@@ -38,11 +38,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 interface Product {
   id: string;
-  name_cn?: string;
+  name: string;
   name_en?: string;
   sku: string;
   unitPrice: number;
-  price: number;  // 添加price字段以兼容API返回的数据格式
   unit: string;
   weight?: number;
   volume?: number;
@@ -50,7 +49,7 @@ interface Product {
 
 // Helper function to get product name
 const getProductName = (product: Product) => {
-  return product.name_cn || product.name_en || '未命名产品';
+  return product.name || product.name_en || '未命名产品';
 };
 
 export default function SelectProductsPage() {
@@ -68,11 +67,11 @@ export default function SelectProductsPage() {
     total: 0,
     limit: 10
   });
-  const [categories, setCategories] = useState<{ id: string; name_cn: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("全部");
 
   // 获取回调URL
-  const callbackUrl = searchParams.get('callbackUrl') || '/quotations/create/wizard';
+  const callbackUrl = searchParams.get('callbackUrl') || '/quotations/create/single-page';
 
   // 获取已选择的产品信息（如果有的话）
   const [selectedProductInfo, setSelectedProductInfo] = useState<{id: string, quantity: number}[]>([]);
@@ -102,7 +101,7 @@ export default function SelectProductsPage() {
         
         if (response.ok) {
           // 添加"全部"选项作为第一个选项
-          setCategories([{ id: 'all', name_cn: '全部' }, ...data]);
+          setCategories([{ id: 'all', name: '全部' }, ...data]);
         }
       } catch (error) {
         console.error('获取产品类别时出错:', error);
@@ -302,8 +301,8 @@ export default function SelectProductsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {categories.map((category) => (
-                        <SelectItem key={category.id} value={category.name_cn}>
-                          {category.name_cn}
+                        <SelectItem key={category.id} value={category.name}>
+                          {category.name}
                         </SelectItem>
                       ))}
                     </SelectContent>

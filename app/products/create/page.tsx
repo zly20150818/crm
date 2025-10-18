@@ -22,18 +22,18 @@ import { ArrowLeft, Save, Upload, Image as ImageIcon } from "lucide-react";
 export default function CreateProductPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [categories, setCategories] = useState<{ id: string; name_cn: string; name_en?: string | null }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; name_en?: string | null }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [previewImages, setPreviewImages] = useState<string[]>([]);
   const [formData, setFormData] = useState({
     name_en: "",
-    name_cn: "",
+    name: "",
     sku: "",
     categoryId: "",
     description_en: "",
-    description_cn: "",
+    description: "",
     unitPrice: "",
     unit: "PCS",
     isActive: "true",
@@ -146,10 +146,10 @@ export default function CreateProductPage() {
         },
         body: JSON.stringify({
           name_en: formData.name_en,
-          name_cn: formData.name_cn,
+          name: formData.name,
           sku: formData.sku,
           description_en: formData.description_en,
-          description_cn: formData.description_cn,
+          description: formData.description,
           unitPrice: parseFloat(formData.unitPrice) || 0,
           unit: formData.unit,
           isActive: formData.isActive === "true",
@@ -262,11 +262,11 @@ export default function CreateProductPage() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name_cn">中文名称 *</Label>
+                    <Label htmlFor="name">中文名称 *</Label>
                     <Input
-                      id="name_cn"
-                      value={formData.name_cn}
-                      onChange={(e) => handleInputChange('name_cn', e.target.value)}
+                      id="name"
+                      value={formData.name}
+                      onChange={(e) => handleInputChange('name', e.target.value)}
                       placeholder="输入产品中文名称"
                     />
                   </div>
@@ -314,7 +314,7 @@ export default function CreateProductPage() {
                       <SelectContent>
                         {categories.map((category) => (
                           <SelectItem key={category.id} value={category.id}>
-                            {category.name_cn}
+                            {category.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -524,13 +524,13 @@ export default function CreateProductPage() {
               <CardContent>
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="description_cn">中文描述</Label>
+                    <Label htmlFor="description">中文描述</Label>
                     <Textarea
-                      id="description_cn"
-                      value={formData.description_cn}
-                      onChange={(e) => handleInputChange('description_cn', e.target.value)}
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => handleInputChange('description', e.target.value)}
                       placeholder="输入产品中文描述"
-                      rows={4}
+                      rows={3}
                     />
                   </div>
                   <div className="space-y-2">

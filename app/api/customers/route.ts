@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
       whereClause.OR = [
         { name: { contains: search, mode: 'insensitive' } },
         { company_en: { contains: search, mode: 'insensitive' } },
-        { company_cn: { contains: search, mode: 'insensitive' } },
+        { company: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
       ];
     }
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
       id: customer.id,
       name: customer.name,
       company_en: customer.company_en || '',
-      company_cn: customer.company_cn || '',
+      company: customer.company || '',
       phone: customer.phone || '',
       email: customer.email || '',
       country: customer.country || '',
@@ -78,13 +78,13 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, company_en, company_cn, phone, email, country, address, creditLevel, taxId, currency, language, notes } = body;
+    const { name, company_en, company, phone, email, country, address, creditLevel, taxId, currency, language, notes } = body;
 
     const newCustomer = await prisma.customer.create({
       data: {
         name,
         company_en: company_en || null,
-        company_cn: company_cn || null,
+        company: company || null,
         phone: phone || null,
         email: email || null,
         country: country || null,

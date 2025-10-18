@@ -25,7 +25,7 @@ import * as XLSX from "xlsx"
 // 定义产品分类类型
 type ProductCategory = {
   id: string
-  name_cn: string
+  name: string
   name_en: string | null
   description: string | null
   productCount: number
@@ -41,7 +41,7 @@ export default function CategoriesPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
   const [editingCategory, setEditingCategory] = useState<ProductCategory | null>(null)
   const [formData, setFormData] = useState({
-    name_cn: "",
+    name: "",
     name_en: "",
     description: ""
   })
@@ -93,7 +93,7 @@ export default function CategoriesPage() {
     categories.forEach(category => {
       worksheetData.push([
         category.id,
-        category.name_cn,
+        category.name,
         category.name_en || "",
         category.description || "",
         category.productCount.toString(), // 转换为字符串
@@ -219,6 +219,43 @@ export default function CategoriesPage() {
     }))
   }
 
+  // 删除产品分类
+  const handleDelete = async (id: string) => {
+    try {
+      const response = await fetch('/api/products/categories', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ id }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast({
+          title: "成功",
+          description: "产品分类删除成功"
+        });
+        fetchCategories(); // 刷新数据
+      } else {
+        console.error("删除产品分类失败:", data.error);
+        toast({
+          title: "错误",
+          description: data.error || "删除产品分类失败",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error("删除产品分类时出错:", error);
+      toast({
+        title: "错误",
+        description: "删除产品分类时发生错误",
+        variant: "destructive"
+      });
+    }
+  }
+
   // 提交新增分类表单
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -230,7 +267,7 @@ export default function CategoriesPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          name_cn: formData.name_cn,
+          name: formData.name,
           name_en: formData.name_en || null,
           description: formData.description || null,
         }),
@@ -244,7 +281,7 @@ export default function CategoriesPage() {
           description: "产品分类创建成功"
         })
         setIsAddDialogOpen(false)
-        setFormData({ name_cn: "", name_en: "", description: "" })
+        setFormData({ name: "", name_en: "", description: "" })
         fetchCategories()
       } else {
         console.error("创建产品分类失败:", data.error)
@@ -278,7 +315,7 @@ export default function CategoriesPage() {
         },
         body: JSON.stringify({
           id: editingCategory.id,
-          name_cn: formData.name_cn,
+          name: formData.name,
           name_en: formData.name_en || null,
           description: formData.description || null,
         }),
@@ -293,7 +330,7 @@ export default function CategoriesPage() {
         })
         setIsEditDialogOpen(false)
         setEditingCategory(null)
-        setFormData({ name_cn: "", name_en: "", description: "" })
+        setFormData({ name: "", name_en: "", description: "" })
         fetchCategories()
       } else {
         console.error("更新产品分类失败:", data.error)
@@ -313,48 +350,11 @@ export default function CategoriesPage() {
     }
   }
 
-  // 删除分类
-  const handleDelete = async (id: string) => {
-    try {
-      const response = await fetch(`/api/products/categories`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ id }),
-      })
-
-      const data = await response.json()
-      
-      if (response.ok) {
-        toast({
-          title: "成功",
-          description: "产品分类删除成功"
-        })
-        fetchCategories()
-      } else {
-        console.error("删除产品分类失败:", data.error)
-        toast({
-          title: "错误",
-          description: data.error || "删除产品分类失败",
-          variant: "destructive"
-        })
-      }
-    } catch (error) {
-      console.error("删除产品分类时出错:", error)
-      toast({
-        title: "错误",
-        description: "删除产品分类时发生错误",
-        variant: "destructive"
-      })
-    }
-  }
-
   // 打开编辑对话框
   const openEditDialog = (category: ProductCategory) => {
     setEditingCategory(category)
     setFormData({
-      name_cn: category.name_cn,
+      name: category.name,
       name_en: category.name_en || "",
       description: category.description || ""
     })
@@ -363,7 +363,7 @@ export default function CategoriesPage() {
 
   // 过滤分类数据
   const filteredCategories = categories.filter(category => 
-    category.name_cn.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    category.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     (category.name_en && category.name_en.toLowerCase().includes(searchTerm.toLowerCase())) ||
     (category.description && category.description.toLowerCase().includes(searchTerm.toLowerCase()))
   )
@@ -410,11 +410,11 @@ export default function CategoriesPage() {
                   </DialogHeader>
                   <div className="grid gap-4 py-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name_cn">中文名称 *</Label>
+                      <Label htmlFor="name">中文名称 *</Label>
                       <Input
-                        id="name_cn"
-                        name="name_cn"
-                        value={formData.name_cn}
+                        id="name"
+                        name="name"
+                        value={formData.name}
                         onChange={handleInputChange}
                         placeholder="输入中文名称"
                         required
@@ -489,7 +489,7 @@ export default function CategoriesPage() {
               <TableBody>
                 {filteredCategories.map((category) => (
                   <TableRow key={category.id}>
-                    <TableCell className="font-medium">{category.name_cn}</TableCell>
+                    <TableCell className="font-medium">{category.name}</TableCell>
                     <TableCell>{category.name_en || "-"}</TableCell>
                     <TableCell>
                       {category.description ? (
@@ -545,11 +545,11 @@ export default function CategoriesPage() {
               </DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="space-y-2">
-                  <Label htmlFor="edit-name_cn">中文名称 *</Label>
+                  <Label htmlFor="edit-name">中文名称 *</Label>
                   <Input
-                    id="edit-name_cn"
-                    name="name_cn"
-                    value={formData.name_cn}
+                    id="edit-name"
+                    name="name"
+                    value={formData.name}
                     onChange={handleInputChange}
                     placeholder="输入中文名称"
                     required

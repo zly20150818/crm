@@ -8,24 +8,9 @@
       "component": "QuotationListPage"
     },
     {
-      "path": "/quotations/create",
-      "name": "创建报价",
-      "component": "CreateQuotationPage"
-    },
-    {
       "path": "/quotations/[id]",
       "name": "报价详情",
       "component": "QuotationDetailPage"
-    },
-    {
-      "path": "/quotations/[id]/edit",
-      "name": "编辑报价",
-      "component": "EditQuotationPage"
-    },
-    {
-      "path": "/quotations/create/wizard",
-      "name": "多步骤创建报价",
-      "component": "CreateQuotationWizardPage"
     }
   ]
 }

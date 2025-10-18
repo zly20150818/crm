@@ -29,7 +29,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, address, swiftCode, beneficiaryName, accountNumber, phoneNumber, beneficiaryAddress, isActive } = body;
+    const { name, name_en, address, address_en, swiftCode, beneficiaryName, beneficiaryName_en, accountNumber, phoneNumber, beneficiaryAddress, beneficiaryAddress_en, isActive } = body;
 
     // 验证必填字段
     if (!name || !address || !swiftCode || !beneficiaryName || !accountNumber) {
@@ -42,12 +42,16 @@ export async function POST(request: Request) {
     const bankInfo = await prisma.bankInfo.create({
       data: {
         name,
+        name_en: name_en || null,
         address,
+        address_en: address_en || null,
         swiftCode,
         beneficiaryName,
+        beneficiaryName_en: beneficiaryName_en || null,
         accountNumber,
         phoneNumber: phoneNumber || null,
         beneficiaryAddress: beneficiaryAddress || null,
+        beneficiaryAddress_en: beneficiaryAddress_en || null,
         isActive: isActive !== undefined ? isActive : true,
       },
     });
@@ -79,7 +83,7 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json();
-    const { name, address, swiftCode, beneficiaryName, accountNumber, phoneNumber, beneficiaryAddress, isActive } = body;
+    const { name, name_en, address, address_en, swiftCode, beneficiaryName, beneficiaryName_en, accountNumber, phoneNumber, beneficiaryAddress, beneficiaryAddress_en, isActive } = body;
 
     // 验证必填字段
     if (!name || !address || !swiftCode || !beneficiaryName || !accountNumber) {
@@ -93,12 +97,16 @@ export async function PUT(request: Request) {
       where: { id },
       data: {
         name,
+        name_en: name_en || null,
         address,
+        address_en: address_en || null,
         swiftCode,
         beneficiaryName,
+        beneficiaryName_en: beneficiaryName_en || null,
         accountNumber,
         phoneNumber: phoneNumber || null,
         beneficiaryAddress: beneficiaryAddress || null,
+        beneficiaryAddress_en: beneficiaryAddress_en || null,
         isActive: isActive !== undefined ? isActive : true,
       },
     });

@@ -4,7 +4,33 @@ import { PrismaClient } from '@prisma/client'
 const prisma = new PrismaClient()
 
 // GET /api/exporter-info - 获取所有出口方信息
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url)
+  const id = searchParams.get('id')
+  
+  // 如果提供了ID，返回单个出口方信息
+  if (id) {
+    try {
+      const exporter = await prisma.exporterInfo.findUnique({
+        where: { id }
+      })
+      
+      if (!exporter) {
+        return NextResponse.json(
+          { error: '未找到指定的出口方信息' },
+          { status: 404 }
+        )
+      }
+      
+      return NextResponse.json({ exporter })
+    } catch (error) {
+      console.error('Error fetching exporter info:', error)
+      return NextResponse.json(
+        { error: 'Failed to fetch exporter info' },
+        { status: 500 }
+      )
+    }
+  }
   try {
     const exporters = await prisma.exporterInfo.findMany({
       orderBy: [
@@ -27,7 +53,22 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
-    const { companyName, companyAddress, contactPerson, phoneNumber, email, customsCode, aeoCertification, isActive } = body
+    const { 
+      companyName, 
+      companyNameEn,
+      companyAddress, 
+      companyAddressEn,
+      contactPerson, 
+      contactPersonEn,
+      phoneNumber, 
+      contactMobile,
+      email, 
+      customsCode, 
+      aeoCertification, 
+      latitude,
+      longitude,
+      isActive 
+    } = body
 
     // 验证必填字段
     if (!companyName) {
@@ -80,12 +121,18 @@ export async function POST(request: Request) {
     const exporter = await prisma.exporterInfo.create({
       data: {
         companyName,
+        companyNameEn: companyNameEn || null,
         companyAddress,
+        companyAddressEn: companyAddressEn || null,
         contactPerson,
+        contactPersonEn: contactPersonEn || null,
         phoneNumber,
+        contactMobile: contactMobile || null,
         email,
         customsCode: customsCode || null,
         aeoCertification: aeoCertification || null,
+        latitude: latitude || null,
+        longitude: longitude || null,
         isActive: isActive !== undefined ? isActive : true
       }
     })
@@ -114,7 +161,22 @@ export async function PUT(request: Request) {
     }
 
     const body = await request.json()
-    const { companyName, companyAddress, contactPerson, phoneNumber, email, customsCode, aeoCertification, isActive } = body
+    const { 
+      companyName, 
+      companyNameEn,
+      companyAddress, 
+      companyAddressEn,
+      contactPerson, 
+      contactPersonEn,
+      phoneNumber, 
+      contactMobile,
+      email, 
+      customsCode, 
+      aeoCertification, 
+      latitude,
+      longitude,
+      isActive 
+    } = body
 
     // 验证必填字段
     if (!companyName) {
@@ -168,12 +230,18 @@ export async function PUT(request: Request) {
       where: { id },
       data: {
         companyName,
+        companyNameEn: companyNameEn || null,
         companyAddress,
+        companyAddressEn: companyAddressEn || null,
         contactPerson,
+        contactPersonEn: contactPersonEn || null,
         phoneNumber,
+        contactMobile: contactMobile || null,
         email,
         customsCode: customsCode || null,
         aeoCertification: aeoCertification || null,
+        latitude: latitude || null,
+        longitude: longitude || null,
         isActive: isActive !== undefined ? isActive : true
       }
     })

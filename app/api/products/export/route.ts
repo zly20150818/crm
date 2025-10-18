@@ -17,10 +17,10 @@ export async function GET(request: NextRequest) {
     const exportData = products.map((product: any) => ({
       ID: product.id,
       SKU: product.sku,
-      中文名称: product.name_cn,
+      中文名称: product.name,
       英文名称: product.name_en,
-      类别: product.category?.name_cn || product.category?.name_en || '',
-      中文描述: product.description_cn || '',
+      类别: product.category?.name || product.category?.name_en || '',
+      中文描述: product.description || '',
       英文描述: product.description_en || '',
       单价: product.unitPrice,
       单位: product.unit || 'PCS', // 确保单位字段有默认值

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       const categoryRecord = await prisma.productCategory.findFirst({
         where: {
           OR: [
-            { name_cn: category },
+            { name: category },
             { name_en: category },
           ]
         }
@@ -38,9 +38,9 @@ export async function GET(request: NextRequest) {
     if (search) {
       whereClause.OR = [
         { name_en: { contains: search, mode: 'insensitive' } },
-        { name_cn: { contains: search, mode: 'insensitive' } },
+        { name: { contains: search, mode: 'insensitive' } },
         { description_en: { contains: search, mode: 'insensitive' } },
-        { description_cn: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
         { sku: { contains: search, mode: 'insensitive' } },
       ];
     }
@@ -68,16 +68,16 @@ export async function GET(request: NextRequest) {
     const formattedProducts = products.map((product: any) => ({
       id: product.id,
       name_en: product.name_en,
-      name_cn: product.name_cn,
-      category: product.category?.name_cn || product.category?.name || '未分类',
+      name: product.name,
+      category: product.category?.name || product.category?.name_en || '未分类',
       description_en: product.description_en || '',
-      description_cn: product.description_cn || '',
-      price: product.unitPrice,
-      minInvestment: product.unitPrice, // 假设最低投资是单价
+      description: product.description || '',
+      price: product.costPrice,
+      minInvestment: product.costPrice, // 假设最低投资是单价
       riskLevel: '中', // 从PostgreSQL数据中没有这个字段，暂时设为默认值
       status: product.isActive ? '活跃' : '不活跃',
       clients: 0, // 从PostgreSQL数据中没有这个字段，暂时设为0
-      totalInvested: product.unitPrice * 10, // 临时计算
+      totalInvested: product.costPrice * 10, // 临时计算
       performance: 7.5, // 从PostgreSQL数据中没有这个字段，暂时设为默认值
       features: product.certifications || [], // 使用认证列表作为特性
       unit: product.unit,
@@ -113,10 +113,10 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { 
       name_en, 
-      name_cn, 
+      name, 
       sku, 
       description_en, 
-      description_cn, 
+      description, 
       unitPrice, 
       unit, 
       categoryId, 
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // 验证必填字段
-    if (!name_en || !name_cn || !sku) {
+    if (!name_en || !name || !sku) {
       return Response.json(
         { error: '产品名称(中英文)和SKU为必填字段' },
         { status: 400 }
@@ -140,11 +140,11 @@ export async function POST(request: NextRequest) {
     const newProduct: any = await prisma.product.create({
       data: {
         name_en,
-        name_cn,
+        name,
         sku,
         description_en: description_en || '',
-        description_cn: description_cn || '',
-        unitPrice: unitPrice || 0,
+        description: description || '',
+        costPrice: unitPrice || 0,
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),
@@ -164,16 +164,16 @@ export async function POST(request: NextRequest) {
     const formattedProduct = {
       id: newProduct.id,
       name_en: newProduct.name_en,
-      name_cn: newProduct.name_cn,
+      name: newProduct.name,
       category: newProduct.category?.name || '未分类',
       description_en: newProduct.description_en || '',
-      description_cn: newProduct.description_cn || '',
-      price: newProduct.unitPrice,
-      minInvestment: newProduct.unitPrice,
+      description: newProduct.description || '',
+      price: newProduct.costPrice,
+      minInvestment: newProduct.costPrice,
       riskLevel: '中',
       status: newProduct.isActive ? '活跃' : '不活跃',
       clients: 0,
-      totalInvested: newProduct.unitPrice * 10,
+      totalInvested: newProduct.costPrice * 10,
       performance: 7.5,
       features: newProduct.certifications || [],
       unit: newProduct.unit,

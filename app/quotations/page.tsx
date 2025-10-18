@@ -20,14 +20,6 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { 
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { 
   Dialog,
   DialogContent,
   DialogDescription,
@@ -53,7 +45,7 @@ import {
   Edit,
   Trash,
   Download,
-  Calculator
+  Filter
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { QuotationStatus, TradeTerms } from "@/types/trade";
@@ -142,7 +134,11 @@ export default function QuotationListPage() {
   }, [searchTerm, quotations]);
 
   const handleCreateQuotation = () => {
-    router.push('/quotations/create/wizard');
+    router.push('/quotations/create');
+  };
+
+  const handleCreateQuotationNew = () => {
+    router.push('/quotations/create/new');
   };
 
   const handleViewQuotation = (quotationId: string) => {
@@ -150,7 +146,7 @@ export default function QuotationListPage() {
   };
 
   const handleEditQuotation = (quotationId: string) => {
-    router.push(`/quotations/create/wizard?editId=${quotationId}`);
+    router.push(`/quotations/create?editId=${quotationId}`);
   };
 
   const handleDeleteQuotation = (quotationId: string) => {
@@ -201,14 +197,14 @@ export default function QuotationListPage() {
   return (
     <MainLayout>
       <div className="container mx-auto py-6">
-        <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">外贸报价管理</h1>
+            <h1 className="text-3xl font-bold">外贸报价管理</h1>
             <p className="text-muted-foreground">
               管理您的外贸报价，跟踪报价状态和转化情况
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 w-full">
+          <div className="flex space-x-2">
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -222,7 +218,10 @@ export default function QuotationListPage() {
             <div className="flex flex-col sm:flex-row gap-2">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-full sm:w-[140px]">
-                  <SelectValue placeholder="状态筛选" />
+                  <div className="flex items-center">
+                    <Filter className="w-4 h-4 mr-2" />
+                    <SelectValue placeholder="状态筛选" />
+                  </div>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">全部状态</SelectItem>
@@ -234,29 +233,24 @@ export default function QuotationListPage() {
                   <SelectItem value="CONVERTED">已转换</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={tradeTermsFilter} onValueChange={setTradeTermsFilter}>
-                <SelectTrigger className="w-full sm:w-[120px]">
-                  <SelectValue placeholder="贸易条件" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">全部条件</SelectItem>
-                  <SelectItem value="FOB">FOB</SelectItem>
-                  <SelectItem value="CIF">CIF</SelectItem>
-                  <SelectItem value="EXW">EXW</SelectItem>
-                  <SelectItem value="DDP">DDP</SelectItem>
-                </SelectContent>
-              </Select>
+              
             </div>
             <div className="flex gap-2">
               <Button onClick={handleCreateQuotation} className="w-full sm:w-auto">
                 <Plus className="mr-2 h-4 w-4" />
                 新建报价
               </Button>
+              <Button onClick={handleCreateQuotationNew} variant="outline" className="w-full sm:w-auto">
+                <Plus className="mr-2 h-4 w-4" />
+                新建报价(新布局)
+              </Button>
             </div>
           </div>
         </div>
 
-        <Card>
+          
+
+        <Card className="mt-6">
           <CardHeader>
             <CardTitle>报价列表</CardTitle>
             <CardDescription>
@@ -296,36 +290,22 @@ export default function QuotationListPage() {
                     </TableCell>
                     <TableCell>{quotation.itemsCount}</TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">打开菜单</span>
-                            <MoreHorizontal className="h-4 w-4" />
+                      <div className="flex justify-end space-x-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleViewQuotation(quotation.id)}>
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleEditQuotation(quotation.id)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        {quotation.status === 'ACCEPTED' && (
+                          <Button variant="ghost" size="sm" onClick={() => handleConvertToOrder(quotation.id)}>
+                            <FileText className="h-4 w-4" />
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>操作</DropdownMenuLabel>
-                          <DropdownMenuItem onClick={() => handleViewQuotation(quotation.id)}>
-                            <Eye className="mr-2 h-4 w-4" />
-                            查看详情
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleEditQuotation(quotation.id)}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            编辑报价
-                          </DropdownMenuItem>
-                          {quotation.status === 'ACCEPTED' && (
-                            <DropdownMenuItem onClick={() => handleConvertToOrder(quotation.id)}>
-                              <FileText className="mr-2 h-4 w-4" />
-                              转换为订单
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => handleDeleteQuotation(quotation.id)}>
-                            <Trash className="mr-2 h-4 w-4" />
-                            删除报价
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteQuotation(quotation.id)}>
+                          <Trash className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

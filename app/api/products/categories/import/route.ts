@@ -26,13 +26,13 @@ export async function POST(request: NextRequest) {
         // 字段映射：将中文表头映射到API期望的字段名
         const mappedData = {
           id: categoryData.id || categoryData["ID"] || null,
-          name_cn: categoryData.name_cn || categoryData["中文名称"] || "",
+          name: categoryData.name || categoryData["中文名称"] || "",
           name_en: categoryData.name_en || categoryData["英文名称"] || null,
           description: categoryData.description || categoryData["描述"] || null,
         };
 
         // 确保必要的字段存在
-        if (!mappedData.name_cn) {
+        if (!mappedData.name) {
           errors.push(`缺少中文名称: ${JSON.stringify(categoryData)}`);
           continue;
         }
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
             category = await prisma.productCategory.update({
               where: { id: mappedData.id },
               data: {
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en || null,
                 description: mappedData.description || null,
               }
@@ -59,8 +59,7 @@ export async function POST(request: NextRequest) {
             // 如果ID不存在，则创建新分类（保留ID）
             category = await prisma.productCategory.create({
               data: {
-                id: mappedData.id,
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en || null,
                 description: mappedData.description || null,
               }
@@ -70,7 +69,7 @@ export async function POST(request: NextRequest) {
           // 检查是否已存在相同中文名称的分类
           const existingCategory = await prisma.productCategory.findFirst({
             where: {
-              name_cn: mappedData.name_cn
+              name: mappedData.name
             }
           });
 
@@ -87,7 +86,7 @@ export async function POST(request: NextRequest) {
             // 创建新分类
             category = await prisma.productCategory.create({
               data: {
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en || null,
                 description: mappedData.description || null,
               }

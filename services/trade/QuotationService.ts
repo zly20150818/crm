@@ -119,18 +119,23 @@ export class QuotationService {
       notes: quotation.notes,
       paymentTermId: quotation.paymentTermId,
       paymentTerm: quotation.paymentTerm,
+      // 添加国家信息
+      originCountry: quotation.originCountry || null,
+      destinationCountry: quotation.destinationCountry || null,
       // 添加港口信息
-      originPortId: quotation.originPortId,  // 修复字段名
-      destinationPortId: quotation.destinationPortId,  // 修复字段名
-      originPortInfo: quotation.originPort,
-      destinationPortInfo: quotation.destinationPort,
+      originPortId: quotation.originPortId,
+      destinationPortId: quotation.destinationPortId,
+      originPort: quotation.originPort,
+      destinationPort: quotation.destinationPort,
       // 添加运输方式和交货条件
       shippingMethodId: quotation.shippingMethodId,
       deliveryTermId: quotation.deliveryTermId,
       shippingMethod: quotation.shippingMethod,
       deliveryTerm: quotation.deliveryTerm,
+      // 添加贸易术语地点
+      incotermsPlace: quotation.incotermsPlace || null,
       // 添加交货时间和地点
-      deliveryTime: quotation.deliveryTime ? quotation.deliveryTime.toISOString().split('T')[0] : '',  // 修复：确保正确处理deliveryTime
+      deliveryTime: quotation.deliveryTime ? quotation.deliveryTime.toISOString().split('T')[0] : '',
       deliveryPlace: quotation.deliveryPlace,
       // 添加银行信息和PayPal邮箱
       bankInfoId: quotation.bankInfoId,
@@ -139,7 +144,7 @@ export class QuotationService {
       items: quotation.quotationItems.map((item: any) => ({
         id: item.id,
         productId: item.productId,
-        productName: item.product?.name_cn || item.product?.name_en || '',
+        productName: item.product?.name || item.product?.name_en || '',
         sku: item.product?.sku || '',
         quantity: item.quantity,
         unitPrice: item.unitPrice,
@@ -162,14 +167,14 @@ export class QuotationService {
       where: search ? {
         OR: [
           { name: { contains: search, mode: 'insensitive' } },
-          { company_cn: { contains: search, mode: 'insensitive' } },
+          { company: { contains: search, mode: 'insensitive' } },
           { company_en: { contains: search, mode: 'insensitive' } },
         ]
       } : undefined,
       select: {
         id: true,
         name: true,
-        company_cn: true,
+        company: true,
         company_en: true,
         currency: true,
         creditLevel: true, // 添加信用等级
@@ -188,14 +193,14 @@ export class QuotationService {
     const products = await prisma.product.findMany({
       where: search ? {
         OR: [
-          { name_cn: { contains: search, mode: 'insensitive' } },
+          { name: { contains: search, mode: 'insensitive' } },
           { name_en: { contains: search, mode: 'insensitive' } },
           { sku: { contains: search, mode: 'insensitive' } },
         ]
       } : undefined,
       select: {
         id: true,
-        name_cn: true,
+        name: true,
         name_en: true,
         sku: true,
         unitPrice: true,

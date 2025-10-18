@@ -42,11 +42,11 @@ import { MainLayout } from "@/components/layout/main-layout";
 type Product = {
   id: string;
   name_en: string;
-  name_cn: string;
+  name: string;
   category: string;
   categoryId: string | null;
   description_en: string;
-  description_cn: string;
+  description: string;
   price: number;
   unit: string;
   sku: string;
@@ -74,7 +74,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [selectedFiles, setSelectedFiles] = useState<FileList | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [imageToDelete, setImageToDelete] = useState<number | null>(null);
-  const [categories, setCategories] = useState<{ id: string; name_cn: string; name_en?: string | null }[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; name_en?: string | null }[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
 
   // 获取产品类别数据
@@ -331,7 +331,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div>
-              <h1 className="text-3xl font-bold">{product.name_cn}</h1>
+              <h1 className="text-3xl font-bold">{product.name}</h1>
               <p className="text-muted-foreground">{product.name_en}</p>
             </div>
           </div>
@@ -479,11 +479,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="name_cn">中文名称</Label>
+                        <Label htmlFor="name">中文名称</Label>
                         <Input
-                          id="name_cn"
-                          value={editedProduct?.name_cn || ''}
-                          onChange={(e) => handleInputChange('name_cn', e.target.value)}
+                          id="name"
+                          value={editedProduct?.name || ''}
+                          onChange={(e) => handleInputChange('name', e.target.value)}
                         />
                       </div>
                       <div className="space-y-2">
@@ -519,7 +519,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                           <SelectContent>
                             {categories.map((category) => (
                               <SelectItem key={category.id} value={category.id}>
-                                {category.name_cn}
+                                {category.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -725,7 +725,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-muted-foreground">中文名称</Label>
-                      <p className="font-medium">{product.name_cn}</p>
+                      <p className="font-medium">{product.name}</p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">英文名称</Label>
@@ -802,11 +802,11 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                 {isEditing ? (
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="description_cn">中文描述</Label>
+                      <Label htmlFor="description">中文描述</Label>
                       <Textarea
-                        id="description_cn"
-                        value={editedProduct?.description_cn || ''}
-                        onChange={(e) => handleInputChange('description_cn', e.target.value)}
+                        id="description"
+                        value={editedProduct?.description || ''}
+                        onChange={(e) => handleInputChange('description', e.target.value)}
                         rows={4}
                       />
                     </div>
@@ -824,7 +824,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                   <div className="space-y-4">
                     <div>
                       <Label className="text-muted-foreground">中文描述</Label>
-                      <p className="mt-1">{product.description_cn || '暂无描述'}</p>
+                      <p className="mt-1">{product.description || '暂无描述'}</p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">英文描述</Label>

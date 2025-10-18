@@ -41,7 +41,7 @@ model Customer {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   userId      String?           @unique
-  company_cn  String?
+  company     String?
   company_en  String?
   avatar      String?
   companyLogo String?
@@ -68,7 +68,7 @@ model CustomerContact {
 
 model ProductCategory {
   id          String            @id @default(cuid())
-  name_cn     String
+  name        String
   name_en     String?
   description String?
   parentId    String?
@@ -83,7 +83,6 @@ model Product {
   id             String           @id @default(cuid())
   sku            String           @unique
   categoryId     String?
-  unitPrice      Float            @default(0.0)
   weight         Float?
   volume         Float?
   packagingInfo  String?
@@ -92,14 +91,15 @@ model Product {
   notes          String?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
-  description_cn String?
+  description    String?
   description_en String?
-  name_cn        String
+  name           String
   name_en        String
   unit           ProductUnit      @default(PCS)
   images         String[]         @default([])
   hsCode         String?
   specifications String?
+  costPrice      Float            @default(0.0)
   orderItems     OrderItem[]
   category       ProductCategory? @relation(fields: [categoryId], references: [id])
   quotationItems QuotationItem[]
@@ -188,54 +188,51 @@ model PaymentTerm {
   updatedAt      DateTime    @updatedAt
   description_en String?
   name_en        String?
-  // 添加简写字段
   abbreviation   String?     @unique
   quotations     Quotation[]
 }
 
 model Quotation {
-  id               String                   @id @default(cuid())
-  quotationNumber  String                   @unique
-  customerId       String
-  quotationDate    DateTime                 @default(now())
-  expiryDate       DateTime
-  status           QuotationStatus          @default(DRAFT)
-  tradeTerms       TradeTerms
-  currency         String                   @default("USD")
-  totalAmount      Float                    @default(0.0)
-  notes            String?
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-  userId           String?
-  paymentTermId    String?
-  // 添加新字段引用
-  shippingMethodId String?
-  deliveryTermId   String?
-  bankInfoId       String?
-  modeOfShipment   String? // 运输方式（文本描述）
-  deliveryTime     DateTime? // 交货时间
-  deliveryPlace    String? // 交货地点
-  paypalEmail      String? // PayPal邮箱
-  // 添加港口引用
-  originPortId     String? // 装运港ID
-  destinationPortId String? // 目的港ID
-  // 添加出口方信息引用
-  exporterInfoId   String? // 出口方信息ID
-  originPort       OriginPort?     @relation(fields: [originPortId], references: [id])
-  destinationPort  DestinationPort? @relation(fields: [destinationPortId], references: [id])
-  exporterInfo     ExporterInfo?   @relation(fields: [exporterInfoId], references: [id])
-  Document         Document[]
-  order            Order?
-  customer         Customer                 @relation(fields: [customerId], references: [id])
-  paymentTerm      PaymentTerm?             @relation(fields: [paymentTermId], references: [id])
-  // 添加新关系
-  shippingMethod   ShippingMethod?          @relation(fields: [shippingMethodId], references: [id])
-  deliveryTerm     DeliveryTerm?            @relation(fields: [deliveryTermId], references: [id])
-  bankInfo         BankInfo?                @relation(fields: [bankInfoId], references: [id])
-  // 添加用户关系
-  user             User?                    @relation("UserQuotations", fields: [userId], references: [id])
-  costBreakdowns   QuotationCostBreakdown[]
-  quotationItems   QuotationItem[]
+  id                 String                   @id @default(cuid())
+  quotationNumber    String                   @unique
+  customerId         String
+  quotationDate      DateTime                 @default(now())
+  expiryDate         DateTime
+  status             QuotationStatus          @default(DRAFT)
+  tradeTerms         TradeTerms
+  currency           String                   @default("USD")
+  totalAmount        Float                    @default(0.0)
+  notes              String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  userId             String?
+  paymentTermId      String?
+  shippingMethodId   String?
+  deliveryTermId     String?
+  bankInfoId         String?
+  modeOfShipment     String?
+  deliveryTime       DateTime?
+  deliveryPlace      String?
+  paypalEmail        String?
+  originPortId       String?
+  destinationPortId  String?
+  exporterInfoId     String?
+  destinationCountry String?
+  incotermsPlace     String?
+  originCountry      String?
+  Document           Document[]
+  order              Order?
+  bankInfo           BankInfo?                @relation(fields: [bankInfoId], references: [id])
+  customer           Customer                 @relation(fields: [customerId], references: [id])
+  deliveryTerm       DeliveryTerm?            @relation(fields: [deliveryTermId], references: [id])
+  destinationPort    DestinationPort?         @relation(fields: [destinationPortId], references: [id])
+  exporterInfo       ExporterInfo?            @relation(fields: [exporterInfoId], references: [id])
+  originPort         OriginPort?              @relation(fields: [originPortId], references: [id])
+  paymentTerm        PaymentTerm?             @relation(fields: [paymentTermId], references: [id])
+  shippingMethod     ShippingMethod?          @relation(fields: [shippingMethodId], references: [id])
+  user               User?                    @relation("UserQuotations", fields: [userId], references: [id])
+  costBreakdowns     QuotationCostBreakdown[]
+  quotationItems     QuotationItem[]
 }
 
 model QuotationItem {
@@ -390,6 +387,126 @@ model AIMessage {
   task           Task?          @relation(fields: [taskId], references: [id])
 }
 
+model ShippingMethod {
+  id             String      @id @default(cuid())
+  name           String      @unique
+  name_en        String?
+  description    String?
+  description_en String?
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  quotations     Quotation[]
+}
+
+model DeliveryTerm {
+  id             String      @id @default(cuid())
+  name           String      @unique
+  name_en        String?
+  description    String?
+  description_en String?
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  quotations     Quotation[]
+}
+
+model BankInfo {
+  id                    String      @id @default(cuid())
+  name                  String
+  name_en               String?
+  address               String
+  address_en            String?
+  swiftCode             String
+  beneficiaryName       String
+  beneficiaryName_en    String?
+  accountNumber         String
+  phoneNumber           String?
+  beneficiaryAddress    String?
+  beneficiaryAddress_en String?
+  isActive              Boolean     @default(true)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  quotations            Quotation[]
+}
+
+model PaypalConfig {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  isActive     Boolean  @default(false)
+  clientId     String
+  clientSecret String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ExporterInfo {
+  id               String      @id @default(cuid())
+  companyName      String
+  companyNameEn    String?
+  companyAddress   String
+  companyAddressEn String?
+  contactPerson    String
+  contactPersonEn  String?
+  phoneNumber      String
+  contactMobile    String?
+  email            String
+  customsCode      String?
+  aeoCertification String?
+  isActive         Boolean     @default(true)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  latitude         Float?
+  longitude        Float?
+  quotations       Quotation[]
+}
+
+model OriginPort {
+  id         String      @id @default(cuid())
+  name       String
+  name_en    String?
+  code       String?     @unique
+  city       String?
+  province   String?
+  isActive   Boolean     @default(true)
+  isCommon   Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  latitude   Float?
+  longitude  Float?
+  quotations Quotation[]
+}
+
+model DestinationPort {
+  id         String      @id @default(cuid())
+  name       String
+  name_en    String?
+  code       String?     @unique
+  city       String?
+  country    String?
+  isActive   Boolean     @default(true)
+  isCommon   Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  latitude   Float?
+  longitude  Float?
+  quotations Quotation[]
+}
+
+model ExchangeRate {
+  id           String   @id @default(cuid())
+  fromCurrency String
+  toCurrency   String
+  rate         Float
+  date         DateTime @default(now())
+  source       String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([fromCurrency, toCurrency, date])
+}
+
 enum ProductUnit {
   PCS
   SET
@@ -523,114 +640,3 @@ enum AIMessageRole {
   ASSISTANT
   SYSTEM
 }
-
-// 新增模型用于存储常用商务信息
-model ShippingMethod {
-  id          String      @id @default(cuid())
-  name        String      @unique
-  description String?
-  isActive    Boolean     @default(true)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  quotations  Quotation[]
-}
-
-model DeliveryTerm {
-  id          String      @id @default(cuid())
-  name        String      @unique
-  description String?
-  isActive    Boolean     @default(true)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  quotations  Quotation[]
-}
-
-model BankInfo {
-  id                 String      @id @default(cuid())
-  name               String // 银行名称
-  address            String // 银行地址
-  swiftCode          String // SWIFT代码
-  beneficiaryName    String // 受益人姓名
-  accountNumber      String // 账户号码
-  phoneNumber        String? // 电话
-  beneficiaryAddress String? // 受益人地址
-  isActive           Boolean     @default(true)
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
-  quotations         Quotation[]
-}
-
-// PayPal配置模型
-model PaypalConfig {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  isActive    Boolean  @default(false)
-  clientId    String
-  clientSecret String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-// 出口方信息模型
-model ExporterInfo {
-  id              String   @id @default(cuid())
-  companyName     String   // 公司名称
-  companyAddress  String   // 公司地址
-  contactPerson   String   // 联系人
-  phoneNumber     String   // 电话
-  email           String   // 邮箱
-  customsCode     String?  // 海关编码
-  aeoCertification String? // AEO认证信息
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  quotations      Quotation[]
-}
-
-// 装运港模型
-model OriginPort {
-  id        String   @id @default(cuid())
-  name      String   // 中文名称
-  name_en   String?  // 英文名称
-  code      String?  @unique // 港口代码
-  city      String?  // 所在城市
-  province  String?  // 所在省份
-  isActive  Boolean  @default(true)
-  isCommon  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  quotations Quotation[]
-}
-
-// 目的港模型
-model DestinationPort {
-  id        String   @id @default(cuid())
-  name      String   // 中文名称
-  name_en   String?  // 英文名称
-  code      String?  @unique // 港口代码
-  city      String?  // 所在城市
-  country   String?  // 所在国家
-  isActive  Boolean  @default(true)
-  isCommon  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  quotations Quotation[]
-}
-
-// 汇率模型
-model ExchangeRate {
-  id        String   @id @default(cuid())
-  fromCurrency String // 源货币代码 (如: CNY)
-  toCurrency   String // 目标货币代码 (如: USD)
-  rate      Float    // 汇率值
-  date      DateTime @default(now()) // 汇率日期
-  source    String   // 数据来源 (API/手动)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([fromCurrency, toCurrency, date])
-}
-
-// 注意：系统只支持涉及人民币(CNY)的货币转换
-// 即只允许 fromCurrency=CNY 或 toCurrency=CNY 的汇率记录

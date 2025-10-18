@@ -27,10 +27,10 @@ export async function POST(request: NextRequest) {
         const mappedData = {
           id: productData.id || productData["ID"] || null,
           sku: productData.sku || productData["SKU"] || "",
-          name_cn: productData.name_cn || productData["中文名称"] || "",
+          name: productData.name || productData["中文名称"] || "",
           name_en: productData.name_en || productData["英文名称"] || "",
           category: productData.category || productData["类别"] || "",
-          description_cn: productData.description_cn || productData["中文描述"] || "",
+          description: productData.description || productData["中文描述"] || "",
           description_en: productData.description_en || productData["英文描述"] || "",
           unitPrice: parseFloat(productData.unitPrice) || parseFloat(productData["单价"]) || 0,
           unit: productData.unit || productData["单位"] || "PCS",
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
 
         // 确保必要的字段存在
         if (!mappedData.sku) {
-          errors.push(`缺少SKU: 产品 "${mappedData.name_cn || mappedData.name_en || '未知产品'}" 必须包含SKU字段`);
+          errors.push(`缺少SKU: 产品 "${mappedData.name || mappedData.name_en || '未知产品'}" 必须包含SKU字段`);
           continue;
         }
 
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
           const category = await prisma.productCategory.findFirst({
             where: {
               OR: [
-                { name_cn: mappedData.category },
+                { name: mappedData.category },
                 { name_en: mappedData.category },
               ]
             }
@@ -70,14 +70,14 @@ export async function POST(request: NextRequest) {
           
           if (category) {
             categoryId = category.id;
-            console.log(`找到类别: ${category.name_cn} (ID: ${categoryId})`);
+            console.log(`找到类别: ${category.name} (ID: ${categoryId})`);
           } else {
             console.log(`未找到匹配的类别: "${mappedData.category}"`);
             // 尝试模糊查找
             const fuzzyCategories = await prisma.productCategory.findMany({
               where: {
                 OR: [
-                  { name_cn: { contains: mappedData.category, mode: 'insensitive' } },
+                  { name: { contains: mappedData.category, mode: 'insensitive' } },
                   { name_en: { contains: mappedData.category, mode: 'insensitive' } },
                 ]
               }
@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
             if (fuzzyCategories.length > 0) {
               console.log(`模糊匹配到以下类别:`);
               fuzzyCategories.forEach(cat => {
-                console.log(`  - ID=${cat.id}, 中文名=${cat.name_cn}, 英文名=${cat.name_en}`);
+                console.log(`  - ID=${cat.id}, 中文名=${cat.name}, 英文名=${cat.name_en}`);
               });
             }
           }
@@ -117,10 +117,10 @@ export async function POST(request: NextRequest) {
               where: { id: mappedData.id },
               data: {
                 sku: mappedData.sku,
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en,
                 categoryId: categoryId,
-                description_cn: mappedData.description_cn,
+                description: mappedData.description,
                 description_en: mappedData.description_en,
                 unitPrice: mappedData.unitPrice,
                 unit: unitValue,
@@ -140,10 +140,10 @@ export async function POST(request: NextRequest) {
               data: {
                 id: mappedData.id,
                 sku: mappedData.sku,
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en,
                 categoryId: categoryId,
-                description_cn: mappedData.description_cn,
+                description: mappedData.description,
                 description_en: mappedData.description_en,
                 unitPrice: mappedData.unitPrice,
                 unit: unitValue,
@@ -171,10 +171,10 @@ export async function POST(request: NextRequest) {
             product = await prisma.product.update({
               where: { sku: mappedData.sku },
               data: {
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en,
                 categoryId: categoryId,
-                description_cn: mappedData.description_cn,
+                description: mappedData.description,
                 description_en: mappedData.description_en,
                 unitPrice: mappedData.unitPrice,
                 unit: unitValue,
@@ -193,10 +193,10 @@ export async function POST(request: NextRequest) {
             product = await prisma.product.create({
               data: {
                 sku: mappedData.sku,
-                name_cn: mappedData.name_cn,
+                name: mappedData.name,
                 name_en: mappedData.name_en,
                 categoryId: categoryId,
-                description_cn: mappedData.description_cn,
+                description: mappedData.description,
                 description_en: mappedData.description_en,
                 unitPrice: mappedData.unitPrice,
                 unit: unitValue,

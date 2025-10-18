@@ -189,8 +189,9 @@ export default function PaymentTermsManagementPage() {
       <div className="container mx-auto py-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center space-x-4">
-            <Button variant="outline" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="outline" onClick={() => router.back()}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              返回
             </Button>
             <div>
               <h1 className="text-3xl font-bold">付款条件管理</h1>

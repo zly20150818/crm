@@ -44,12 +44,16 @@ import { Plus, Edit, Trash2, ArrowLeft } from "lucide-react";
 type BankInfo = {
   id: string;
   name: string;
+  name_en: string | null;
   address: string;
+  address_en: string | null;
   swiftCode: string;
   beneficiaryName: string;
+  beneficiaryName_en: string | null;
   accountNumber: string;
   phoneNumber: string;
   beneficiaryAddress: string;
+  beneficiaryAddress_en: string | null;
   isActive: boolean;
 };
 
@@ -62,12 +66,16 @@ export default function BankInfoManagementPage() {
 
   // Form state
   const [name, setName] = useState("");
+  const [name_en, setNameEn] = useState("");
   const [address, setAddress] = useState("");
+  const [address_en, setAddressEn] = useState("");
   const [swiftCode, setSwiftCode] = useState("");
   const [beneficiaryName, setBeneficiaryName] = useState("");
+  const [beneficiaryName_en, setBeneficiaryNameEn] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [beneficiaryAddress, setBeneficiaryAddress] = useState("");
+  const [beneficiaryAddress_en, setBeneficiaryAddressEn] = useState("");
   const [isActive, setIsActive] = useState(true);
 
   // Fetch bank info from API
@@ -91,12 +99,16 @@ export default function BankInfoManagementPage() {
   const handleCreateBankInfo = () => {
     setCurrentBankInfo(null);
     setName("");
+    setNameEn("");
     setAddress("");
+    setAddressEn("");
     setSwiftCode("");
     setBeneficiaryName("");
+    setBeneficiaryNameEn("");
     setAccountNumber("");
     setPhoneNumber("");
     setBeneficiaryAddress("");
+    setBeneficiaryAddressEn("");
     setIsActive(true);
     setIsDialogOpen(true);
   };
@@ -104,12 +116,16 @@ export default function BankInfoManagementPage() {
   const handleEditBankInfo = (bankInfo: BankInfo) => {
     setCurrentBankInfo(bankInfo);
     setName(bankInfo.name);
+    setNameEn(bankInfo.name_en || "");
     setAddress(bankInfo.address);
+    setAddressEn(bankInfo.address_en || "");
     setSwiftCode(bankInfo.swiftCode);
     setBeneficiaryName(bankInfo.beneficiaryName);
+    setBeneficiaryNameEn(bankInfo.beneficiaryName_en || "");
     setAccountNumber(bankInfo.accountNumber);
     setPhoneNumber(bankInfo.phoneNumber);
     setBeneficiaryAddress(bankInfo.beneficiaryAddress);
+    setBeneficiaryAddressEn(bankInfo.beneficiaryAddress_en || "");
     setIsActive(bankInfo.isActive);
     setIsDialogOpen(true);
   };
@@ -136,12 +152,16 @@ export default function BankInfoManagementPage() {
         },
         body: JSON.stringify({
           name,
+          name_en,
           address,
+          address_en,
           swiftCode,
           beneficiaryName,
+          beneficiaryName_en,
           accountNumber,
           phoneNumber,
           beneficiaryAddress,
+          beneficiaryAddress_en,
           isActive,
         }),
       });
@@ -206,8 +226,9 @@ export default function BankInfoManagementPage() {
       <div className="container mx-auto py-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center space-x-4">
-            <Button variant="outline" size="icon" onClick={() => router.back()}>
-              <ArrowLeft className="h-4 w-4" />
+            <Button variant="outline" onClick={() => router.back()}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              返回
             </Button>
             <div>
               <h1 className="text-3xl font-bold">银行信息管理</h1>
@@ -251,6 +272,20 @@ export default function BankInfoManagementPage() {
                     </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="name_en" className="text-right">
+                      银行英文名称
+                    </Label>
+                    <div className="col-span-3">
+                      <Input
+                        id="name_en"
+                        value={name_en}
+                        onChange={(e) => setNameEn(e.target.value)}
+                        placeholder="例如: Bank of China Chongqing Jiangbei Branch"
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="address" className="text-right">
                       银行地址 *
                     </Label>
@@ -260,6 +295,20 @@ export default function BankInfoManagementPage() {
                         value={address}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="例如: 重庆市江北区建新北路18号"
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="address_en" className="text-right">
+                      银行英文地址
+                    </Label>
+                    <div className="col-span-3">
+                      <Textarea
+                        id="address_en"
+                        value={address_en}
+                        onChange={(e) => setAddressEn(e.target.value)}
+                        placeholder="例如: No. 18 Xinbei Road, Jiangbei District, Chongqing"
                         className="w-full"
                       />
                     </div>
@@ -288,6 +337,20 @@ export default function BankInfoManagementPage() {
                         value={beneficiaryName}
                         onChange={(e) => setBeneficiaryName(e.target.value)}
                         placeholder="例如: 张金梅"
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="beneficiaryName_en" className="text-right">
+                      受益人英文姓名
+                    </Label>
+                    <div className="col-span-3">
+                      <Input
+                        id="beneficiaryName_en"
+                        value={beneficiaryName_en}
+                        onChange={(e) => setBeneficiaryNameEn(e.target.value)}
+                        placeholder="例如: Zhang Jinmei"
                         className="w-full"
                       />
                     </div>
@@ -335,6 +398,20 @@ export default function BankInfoManagementPage() {
                     </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="beneficiaryAddress_en" className="text-right">
+                      受益人英文地址
+                    </Label>
+                    <div className="col-span-3">
+                      <Textarea
+                        id="beneficiaryAddress_en"
+                        value={beneficiaryAddress_en}
+                        onChange={(e) => setBeneficiaryAddressEn(e.target.value)}
+                        placeholder="例如: R4-14-7 Sunshine 100, Wulidian, Jiangbei District, Chongqing"
+                        className="w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="isActive" className="text-right">
                       启用
                     </Label>
@@ -374,8 +451,10 @@ export default function BankInfoManagementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>银行名称</TableHead>
+                  <TableHead>银行英文名称</TableHead>
                   <TableHead>SWIFT代码</TableHead>
                   <TableHead>受益人</TableHead>
+                  <TableHead>受益人英文</TableHead>
                   <TableHead>账户号码</TableHead>
                   <TableHead>状态</TableHead>
                   <TableHead className="text-right">操作</TableHead>
@@ -385,8 +464,10 @@ export default function BankInfoManagementPage() {
                 {bankInfoList.map((info) => (
                   <TableRow key={info.id}>
                     <TableCell className="font-medium">{info.name}</TableCell>
+                    <TableCell>{info.name_en || '-'}</TableCell>
                     <TableCell>{info.swiftCode}</TableCell>
                     <TableCell>{info.beneficiaryName}</TableCell>
+                    <TableCell>{info.beneficiaryName_en || '-'}</TableCell>
                     <TableCell>{info.accountNumber}</TableCell>
                     <TableCell>
                       {info.isActive ? (

@@ -7,7 +7,8 @@ import {
   CreditCard, 
   Database, 
   Truck, 
-  Package as PackageIcon 
+  Package as PackageIcon,
+  Building2
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -56,6 +57,12 @@ export default function ConfigPage() {
       description: "配置PayPal支付信息",
       icon: CreditCard,
       path: "/settings/paypal"
+    },
+    {
+      title: "出口方信息",
+      description: "管理报价和订单的出口方信息",
+      icon: Building2,
+      path: "/settings/exporter-info"
     }
   ]
 

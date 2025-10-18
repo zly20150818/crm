@@ -11,12 +11,6 @@ import {
   CardTitle 
 } from "@/components/ui/card";
 import { 
-  Tabs, 
-  TabsContent, 
-  TabsList, 
-  TabsTrigger 
-} from "@/components/ui/tabs";
-import { 
   Table, 
   TableBody, 
   TableCell, 
@@ -25,6 +19,7 @@ import {
   TableRow 
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
   Eye,
@@ -37,11 +32,177 @@ import {
   Copy,
   Send,
   FileDown,
+  Edit,
+  Save,
+  X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { QuotationStatus, TradeTerms, CostType } from "@/types/trade";
 import { quotationCalculationService } from "@/services/trade/QuotationCalculationService";
+import { emailService } from "@/services/trade/EmailService";
+import { pdfGenerationService } from "@/services/trade/PdfGenerationService";
+import { excelExportService } from "@/services/trade/ExcelExportService";
 import { MainLayout } from "@/components/layout/main-layout";
+
+// 添加自定义样式
+const styles = `
+  .quotation-header {
+    background: linear-gradient(135deg, #f0f4f8, #e2e8f0);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  .quotation-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 0.5rem;
+  }
+  
+  .quotation-subtitle {
+    color: #64748b;
+    font-size: 1rem;
+  }
+  
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  
+  .info-card {
+    background: white;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    border: 1px solid #e2e8f0;
+  }
+  
+  .info-card-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1e293b;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+  }
+  
+  .info-card-title svg {
+    margin-right: 0.5rem;
+  }
+  
+  .info-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  
+  .info-item:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  
+  .info-label {
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+  
+  .info-value {
+    font-weight: 500;
+    color: #1e293b;
+  }
+  
+  .total-amount {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #0ea5e9;
+  }
+  
+  .items-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+  }
+  
+  .items-table th {
+    background-color: #f8fafc;
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    color: #1e293b;
+    border-bottom: 2px solid #e2e8f0;
+  }
+  
+  .items-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  
+  .items-table tr:last-child td {
+    border-bottom: none;
+  }
+  
+  .items-table tr:hover {
+    background-color: #f8fafc;
+  }
+  
+  .text-right {
+    text-align: right;
+  }
+  
+  .text-center {
+    text-align: center;
+  }
+  
+  .section-divider {
+    border-top: 1px solid #e2e8f0;
+    margin: 2rem 0;
+  }
+  
+  .action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  
+  .price-input {
+    width: 100px;
+  }
+  
+  .edit-actions {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+  
+  @media (max-width: 768px) {
+    .quotation-header {
+      padding: 1rem;
+    }
+    
+    .quotation-title {
+      font-size: 1.5rem;
+    }
+    
+    .info-grid {
+      grid-template-columns: 1fr;
+    }
+    
+    .action-buttons {
+      flex-direction: column;
+    }
+    
+    .action-buttons > * {
+      width: 100%;
+    }
+  }
+`;
 
 // Status badge component
 const StatusBadge = ({ status }: { status: QuotationStatus }) => {
@@ -108,7 +269,11 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
   const { user } = useAuth();
   const [quotation, setQuotation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [pricingInfo, setPricingInfo] = useState<any>(null); // 添加定价信息状态
+  const [pricingInfo, setPricingInfo] = useState<any>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingPrice, setEditingPrice] = useState<number>(0);
+  const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
+  const [isAdjustingAll, setIsAdjustingAll] = useState(false);
   
   // 使用React.use解包params
   const { id: quotationId } = use(params);
@@ -144,7 +309,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
 
   const handleEdit = () => {
     if (quotationId) {
-      router.push(`/quotations/create/wizard?editId=${quotationId}`);
+      router.push(`/quotations/create?editId=${quotationId}`);
     }
   };
 
@@ -167,11 +332,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
         alert('报价删除失败，请查看控制台了解详情');
       }
     }
-  };
-
-  const handleConvertToOrder = () => {
-    // 这里应该实现转换为订单的逻辑
-    alert('转换为订单功能将在后续版本中实现');
   };
 
   // 货币转换处理
@@ -219,13 +379,294 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
   };
 
   // 发送报价
-  const handleSend = () => {
-    alert('发送报价功能将在后续版本中实现');
+  const handleSend = async () => {
+    if (!quotation) return;
+    
+    try {
+      // 获取客户邮箱
+      const customerEmail = quotation.customer?.email;
+      if (!customerEmail) {
+        alert('客户邮箱信息缺失，无法发送报价');
+        return;
+      }
+      
+      // 生成邮件内容
+      const emailContent = emailService.generateQuotationEmailContent(quotation, 'detailed');
+      
+      // 发送邮件
+      const success = await emailService.sendQuotationEmail(
+        quotation,
+        customerEmail,
+        `报价单 - ${quotation.quotationNumber}`,
+        'detailed'
+      );
+      
+      if (success) {
+        alert('报价已成功发送给客户');
+        
+        // 更新报价状态为已发送
+        if (quotationId) {
+          try {
+            const response = await fetch(`/api/quotations/${quotationId}`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ status: 'SENT' }),
+            });
+            
+            if (response.ok) {
+              // 重新加载报价数据以更新状态显示
+              const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
+              const updatedData = await updatedResponse.json();
+              setQuotation(updatedData);
+            }
+          } catch (error) {
+            console.error('更新报价状态时出错:', error);
+          }
+        }
+      } else {
+        alert('发送报价失败，请查看控制台了解详情');
+      }
+    } catch (error) {
+      console.error('发送报价时出错:', error);
+      alert('发送报价时出现错误，请查看控制台了解详情');
+    }
   };
 
   // 导出报价
-  const handleExport = () => {
-    alert('导出报价功能将在后续版本中实现');
+  const handleExport = async () => {
+    if (!quotation) return;
+    
+    try {
+      // 生成PDF
+      const pdfBlob = await pdfGenerationService.generateQuotationPdf(quotation);
+      
+      if (pdfBlob) {
+        // 下载PDF
+        const filename = pdfGenerationService.generateFilename(quotation.quotationNumber);
+        pdfGenerationService.downloadPdf(pdfBlob, filename);
+        alert('报价单PDF已生成并下载');
+      } else {
+        // 如果PDF生成失败，导出为Excel
+        excelExportService.exportQuotationDetailToExcel(quotation);
+        alert('报价单已导出为Excel文件');
+      }
+    } catch (error) {
+      console.error('导出报价时出错:', error);
+      alert('导出报价时出现错误，请查看控制台了解详情');
+    }
+  };
+
+  // 导出为Excel
+  const handleExportToExcel = () => {
+    if (!quotation) return;
+    
+    try {
+      excelExportService.exportQuotationDetailToExcel(quotation);
+      alert('报价单已导出为Excel文件');
+    } catch (error) {
+      console.error('导出Excel时出错:', error);
+      alert('导出Excel时出现错误，请查看控制台了解详情');
+    }
+  };
+
+  // 添加导出按钮到UI
+  const renderExportButtons = () => {
+    return (
+      <>
+        <Button variant="outline" onClick={handleExport}>
+          <FileDown className="mr-2 h-4 w-4" />
+          导出PDF
+        </Button>
+        <Button variant="outline" onClick={handleExportToExcel}>
+          <FileDown className="mr-2 h-4 w-4" />
+          导出Excel
+        </Button>
+      </>
+    );
+  };
+
+  // 更新转订单功能
+  const handleConvertToOrder = async () => {
+    if (!quotation) return;
+    
+    if (!confirm(`确定要将报价 ${quotation.quotationNumber} 转换为订单吗？`)) {
+      return;
+    }
+    
+    try {
+      // 发送请求到API创建订单
+      const orderData = {
+        customerId: quotation.customerId,
+        customer: quotation.customer,
+        orderDate: new Date().toISOString().split('T')[0],
+        tradeTerms: quotation.tradeTerms,
+        currency: quotation.currency,
+        totalAmount: quotation.totalAmount,
+        notes: `由报价 ${quotation.quotationNumber} 转换`,
+        items: quotation.items?.map((item: any) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalAmount: item.totalAmount,
+          notes: item.notes || ''
+        })) || [],
+        // 复制相关贸易信息
+        originPortId: quotation.originPortId,
+        destinationPortId: quotation.destinationPortId,
+        shippingMethodId: quotation.shippingMethodId,
+        deliveryTermId: quotation.deliveryTermId,
+        paymentTermId: quotation.paymentTermId,
+      };
+      
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(orderData),
+      });
+      
+      if (response.ok) {
+        const newOrder = await response.json();
+        alert(`订单创建成功: ${newOrder.orderNumber}`);
+        
+        // 更新报价状态为已转换
+        if (quotationId) {
+          try {
+            const updateResponse = await fetch(`/api/quotations/${quotationId}`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ status: 'CONVERTED' }),
+            });
+            
+            if (updateResponse.ok) {
+              // 重新加载报价数据以更新状态显示
+              const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
+              const updatedData = await updatedResponse.json();
+              setQuotation(updatedData);
+            }
+          } catch (error) {
+            console.error('更新报价状态时出错:', error);
+          }
+        }
+        
+        // 跳转到订单详情页面
+        router.push(`/orders/${newOrder.id}`);
+      } else {
+        const errorData = await response.json();
+        alert(`订单创建失败: ${errorData.error}`);
+      }
+    } catch (error) {
+      console.error('转换为订单时出错:', error);
+      alert('转换为订单时出现错误，请查看控制台了解详情');
+    }
+  };
+
+  // 开始编辑单个商品价格
+  const startEditingPrice = (itemId: string, currentPrice: number) => {
+    setEditingItemId(itemId);
+    setEditingPrice(currentPrice);
+  };
+
+  // 保存单个商品价格修改
+  const savePriceEdit = async () => {
+    if (!editingItemId || !quotation) return;
+    
+    try {
+      // 更新报价项目
+      const updatedItems = quotation.items.map((item: any) => 
+        item.id === editingItemId 
+          ? { 
+              ...item, 
+              unitPrice: editingPrice,
+              totalAmount: editingPrice * item.quantity
+            } 
+          : item
+      );
+      
+      // 发送更新请求
+      const response = await fetch(`/api/quotations/${quotationId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ items: updatedItems }),
+      });
+      
+      if (response.ok) {
+        // 重新加载报价数据
+        const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
+        const updatedData = await updatedResponse.json();
+        setQuotation(updatedData);
+        setEditingItemId(null);
+        alert('价格更新成功！');
+      } else {
+        const errorData = await response.json();
+        alert(`价格更新失败: ${errorData.error}`);
+      }
+    } catch (error) {
+      console.error('更新价格时出错:', error);
+      alert('价格更新失败，请查看控制台了解详情');
+    }
+  };
+
+  // 取消编辑
+  const cancelEdit = () => {
+    setEditingItemId(null);
+  };
+
+  // 开始批量调价
+  const startBulkAdjustment = () => {
+    setIsAdjustingAll(true);
+    setBulkAdjustment(0);
+  };
+
+  // 应用批量调价
+  const applyBulkAdjustment = async () => {
+    if (!quotation || bulkAdjustment === 0) return;
+    
+    try {
+      // 计算调整后的价格
+      const adjustmentFactor = 1 + (bulkAdjustment / 100);
+      const updatedItems = quotation.items.map((item: any) => ({
+        ...item,
+        unitPrice: parseFloat((item.unitPrice * adjustmentFactor).toFixed(2)),
+        totalAmount: parseFloat((item.unitPrice * adjustmentFactor * item.quantity).toFixed(2))
+      }));
+      
+      // 发送更新请求
+      const response = await fetch(`/api/quotations/${quotationId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ items: updatedItems }),
+      });
+      
+      if (response.ok) {
+        // 重新加载报价数据
+        const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
+        const updatedData = await updatedResponse.json();
+        setQuotation(updatedData);
+        setIsAdjustingAll(false);
+        alert('批量调价成功！');
+      } else {
+        const errorData = await response.json();
+        alert(`批量调价失败: ${errorData.error}`);
+      }
+    } catch (error) {
+      console.error('批量调价时出错:', error);
+      alert('批量调价失败，请查看控制台了解详情');
+    }
+  };
+
+  // 取消批量调价
+  const cancelBulkAdjustment = () => {
+    setIsAdjustingAll(false);
   };
 
   if (loading) {
@@ -260,19 +701,25 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
 
   return (
     <MainLayout>
+      <style jsx>{styles}</style>
       <div className="container mx-auto py-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center space-x-4">
+        {/* 优化的标题区域 */}
+        <div className="quotation-header">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+            <div>
+              <h1 className="quotation-title">报价详情: {quotation.quotationNumber}</h1>
+              <p className="quotation-subtitle">查看和管理报价信息</p>
+            </div>
+            <div className="mt-4 md:mt-0">
+              <StatusBadge status={quotation.status} />
+            </div>
+          </div>
+          
+          <div className="action-buttons">
             <Button variant="outline" onClick={handleBack}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               返回
             </Button>
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">报价详情: {quotation.quotationNumber}</h1>
-              <p className="text-muted-foreground">查看和管理报价信息</p>
-            </div>
-          </div>
-          <div className="flex space-x-2">
             <Button variant="outline" onClick={handleEdit}>
               <Pencil className="mr-2 h-4 w-4" />
               编辑
@@ -281,15 +728,16 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
               <Send className="mr-2 h-4 w-4" />
               发送
             </Button>
-            <Button variant="outline" onClick={handleExport}>
-              <FileDown className="mr-2 h-4 w-4" />
-              导出
-            </Button>
+            {renderExportButtons()}
             <Button variant="outline" onClick={handleCurrencyConvert}>
               <Calculator className="mr-2 h-4 w-4" />
               货币转换
             </Button>
-            <Button variant="outline" onClick={handleConvertToOrder}>
+            <Button 
+              variant="outline" 
+              onClick={handleConvertToOrder}
+              disabled={quotation.status === 'CONVERTED'}
+            >
               <Copy className="mr-2 h-4 w-4" />
               转订单
             </Button>
@@ -300,346 +748,357 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
           </div>
         </div>
 
-        <Tabs defaultValue="overview">
-          <TabsList>
-            <TabsTrigger value="overview">概览</TabsTrigger>
-            <TabsTrigger value="items">报价项目</TabsTrigger>
-            <TabsTrigger value="calculation">成本计算</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="overview">
-            <div className="grid gap-6 md:grid-cols-3">
-              <div className="md:col-span-2 space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <FileText className="mr-2 h-4 w-4" />
-                      客户信息
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">客户名称</span>
-                        <span>{quotation.customer?.name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">公司</span>
-                        <span>{quotation.customer?.company_cn || quotation.customer?.company_en}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">国家</span>
-                        <span>{quotation.customer?.country}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">信用等级</span>
-                        <span>{quotation.customer?.creditLevel || 'N/A'}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <Package className="mr-2 h-4 w-4" />
-                      报价项目
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>产品名称</TableHead>
-                          <TableHead>SKU</TableHead>
-                          <TableHead>数量</TableHead>
-                          <TableHead>单价</TableHead>
-                          <TableHead>小计</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {quotation.items?.map((item: any) => (
-                          <TableRow key={item.id}>
-                            <TableCell>{item.productName}</TableCell>
-                            <TableCell>{item.sku}</TableCell>
-                            <TableCell>{item.quantity.toLocaleString()}</TableCell>
-                            <TableCell>
-                              {quotation.currency} {
-                                // 如果有定价信息，显示包含利润的价格
-                                pricingInfo 
-                                  ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
-                                  : item.unitPrice.toFixed(2)
-                              }
-                            </TableCell>
-                            <TableCell>
-                              {quotation.currency} {
-                                // 如果有定价信息，显示包含利润的价格
-                                pricingInfo 
-                                  ? (item.totalAmount * (1 + pricingInfo.profitMargin)).toFixed(2)
-                                  : item.totalAmount.toFixed(2)
-                              }
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                        <TableRow className="font-semibold">
-                          <TableCell colSpan={4} className="text-right">总计</TableCell>
-                          <TableCell>
-                            {quotation.currency} {
-                              // 如果有定价信息，显示包含利润的总价格
-                              pricingInfo 
-                                ? pricingInfo.finalTotalAmount.toFixed(2)
-                                : quotation.items?.reduce((sum: number, item: any) => sum + item.totalAmount, 0).toFixed(2)
-                            }
-                          </TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
+        {/* 优化的信息展示区域 */}
+        <div className="info-grid">
+          {/* 客户信息卡片 */}
+          <div className="info-card">
+            <div className="info-card-title">
+              <FileText className="h-5 w-5" />
+              客户信息
+            </div>
+            <div className="space-y-3">
+              <div className="info-item">
+                <span className="info-label">客户名称</span>
+                <span className="info-value">{quotation.customer?.name}</span>
               </div>
+              <div className="info-item">
+                <span className="info-label">公司</span>
+                <span className="info-value">{quotation.customer?.company_cn || quotation.customer?.company_en}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">国家</span>
+                <span className="info-value">{quotation.customer?.country}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">信用等级</span>
+                <span className="info-value">{quotation.customer?.creditLevel || 'N/A'}</span>
+              </div>
+            </div>
+          </div>
 
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center">
-                      <FileText className="mr-2 h-4 w-4" />
-                      报价信息
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">报价号</span>
-                        <span>{quotation.quotationNumber}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">状态</span>
-                        <StatusBadge status={quotation.status} />
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">贸易条件</span>
-                        <TradeTermsBadge terms={quotation.tradeTerms} />
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">报价日期</span>
-                        <span>{quotation.quotationDate}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">到期日</span>
-                        <span>{quotation.expiryDate}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">货币</span>
-                        <span>{quotation.currency}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">起运国</span>
-                        <span>{quotation.originCountry || 'N/A'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">目的国</span>
-                        <span>{quotation.destinationCountry || 'N/A'}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">贸易术语地点</span>
-                        <span>{quotation.incotermsPlace || 'N/A'}</span>
-                      </div>
-                      {/* 显示付款条件 */}
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">付款条件</span>
-                        <span>
-                          {quotation.paymentTerm?.name || quotation.paymentTermId || 'N/A'}
-                          {quotation.paymentTerm?.name_en && ` (${quotation.paymentTerm.name_en})`}
-                        </span>
-                      </div>
-                      {/* 显示最终价格信息 */}
-                      {pricingInfo && (
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">最终报价</span>
-                          <span className="font-bold text-primary">
-                            {quotation.currency} {pricingInfo.finalTotalAmount.toFixed(2)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+          {/* 报价信息卡片 */}
+          <div className="info-card">
+            <div className="info-card-title">
+              <Calculator className="h-5 w-5" />
+              报价信息
+            </div>
+            <div className="space-y-3">
+              <div className="info-item">
+                <span className="info-label">报价号</span>
+                <span className="info-value">{quotation.quotationNumber}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">贸易条件</span>
+                <span className="info-value">
+                  <TradeTermsBadge terms={quotation.tradeTerms} />
+                </span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">报价日期</span>
+                <span className="info-value">{quotation.quotationDate}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">到期日</span>
+                <span className="info-value">{quotation.expiryDate}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">货币</span>
+                <span className="info-value">{quotation.currency}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">总金额</span>
+                <span className="total-amount">
+                  {quotation.currency} {
+                    // 如果有定价信息，显示包含利润的总价格
+                    pricingInfo 
+                      ? pricingInfo.finalTotalAmount.toFixed(2)
+                      : quotation.totalAmount.toFixed(2)
+                  }
+                </span>
+              </div>
+            </div>
+          </div>
 
-                {quotation.notes && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>备注</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p>{quotation.notes}</p>
-                    </CardContent>
-                  </Card>
+          {/* 贸易信息卡片 */}
+          <div className="info-card">
+            <div className="info-card-title">
+              <Package className="h-5 w-5" />
+              贸易信息
+            </div>
+            <div className="space-y-3">
+              <div className="info-item">
+                <span className="info-label">装运港</span>
+                <span className="info-value">{quotation.originPort?.name || quotation.originPortId || 'N/A'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">目的港</span>
+                <span className="info-value">{quotation.destinationPort?.name || quotation.destinationPortId || 'N/A'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">运输方式</span>
+                <span className="info-value">{quotation.shippingMethod?.name || quotation.shippingMethodId || 'N/A'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">交货条件</span>
+                <span className="info-value">{quotation.deliveryTerm?.name || quotation.deliveryTermId || 'N/A'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">付款条件</span>
+                <span className="info-value">
+                  {quotation.paymentTerm?.name || quotation.paymentTermId || 'N/A'}
+                  {quotation.paymentTerm?.name_en && ` (${quotation.paymentTerm.name_en})`}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 报价项目表格 */}
+        <Card className="mb-6">
+          <CardHeader>
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between">
+              <div>
+                <CardTitle className="flex items-center">
+                  <Package className="mr-2 h-5 w-5" />
+                  报价项目
+                </CardTitle>
+                <CardDescription>报价中包含的所有产品和费用</CardDescription>
+              </div>
+              <div className="mt-2 md:mt-0">
+                {isAdjustingAll ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      value={bulkAdjustment}
+                      onChange={(e) => setBulkAdjustment(parseFloat(e.target.value) || 0)}
+                      placeholder="调整百分比"
+                      className="w-24"
+                    />
+                    <span>%</span>
+                    <Button size="sm" onClick={applyBulkAdjustment}>
+                      <Save className="h-4 w-4" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={cancelBulkAdjustment}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button size="sm" onClick={startBulkAdjustment}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    批量调价
+                  </Button>
                 )}
               </div>
             </div>
-          </TabsContent>
-
-          <TabsContent value="items">
-            <Card>
-              <CardHeader>
-                <CardTitle>报价项目详情</CardTitle>
-                <CardDescription>报价中包含的所有产品和费用</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>产品名称</TableHead>
-                      <TableHead>SKU</TableHead>
-                      <TableHead>数量</TableHead>
-                      <TableHead>单位</TableHead>
-                      <TableHead>单价</TableHead>
-                      <TableHead>小计</TableHead>
-                      <TableHead>备注</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {quotation.items?.map((item: any) => (
-                      <TableRow key={item.id}>
-                        <TableCell>{item.productName}</TableCell>
-                        <TableCell>{item.sku}</TableCell>
-                        <TableCell>{item.quantity.toLocaleString()}</TableCell>
-                        <TableCell>{item.unit}</TableCell>
-                        <TableCell>
-                          {quotation.currency} {
-                            // 如果有定价信息，显示包含利润的价格
-                            pricingInfo 
-                              ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
-                              : item.unitPrice.toFixed(2)
-                          }
-                        </TableCell>
-                        <TableCell>
-                          {quotation.currency} {
-                            // 如果有定价信息，显示包含利润的价格
-                            pricingInfo 
-                              ? (item.totalAmount * (1 + pricingInfo.profitMargin)).toFixed(2)
-                              : item.totalAmount.toFixed(2)
-                          }
-                        </TableCell>
-                        <TableCell>{item.notes || 'N/A'}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="calculation">
-            <div className="grid gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Calculator className="mr-2 h-4 w-4" />
-                    智能报价计算
-                  </CardTitle>
-                  <CardDescription>基于贸易条件和运输距离的自动成本计算</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <h3 className="font-medium mb-2">报价信息</h3>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">报价编号</span>
-                            <span>{quotation.quotationNumber}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">报价日期</span>
-                            <span>{quotation.quotationDate}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">有效期至</span>
-                            <span>{quotation.expiryDate}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <div>
-                        <h3 className="font-medium mb-2">总金额</h3>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between items-center">
-                            <span className="text-muted-foreground">总报价金额</span>
-                            <span className="text-2xl font-bold text-primary">
-                              {quotation.currency} {
-                                // 如果有定价信息，显示包含利润的总价格
-                                pricingInfo 
-                                  ? pricingInfo.finalTotalAmount.toFixed(2)
-                                  : quotation.totalAmount.toFixed(2)
-                              }
-                            </span>
-                          </div>
-                          {pricingInfo && (
-                            <div className="text-xs text-muted-foreground">
-                              <p>成本: {quotation.currency} {pricingInfo.originalTotalAmount.toFixed(2)}</p>
-                              <p>利润: {quotation.currency} {pricingInfo.profitAmount.toFixed(2)} ({(pricingInfo.profitMargin * 100).toFixed(1)}%)</p>
-                            </div>
-                          )}
-                          <p className="text-xs text-muted-foreground mt-2">
-                            * 此报价包含所有相关费用，有效期至{quotation.expiryDate}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <h3 className="font-medium mb-2">费用说明</h3>
-                      {user?.role === 'admin' ? (
-                        // 管理员可以看到完整成本分解
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>成本类型</TableHead>
-                              <TableHead>说明</TableHead>
-                              <TableHead>金额</TableHead>
-                              <TableHead>占比</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {quotation.costBreakdowns?.map((cost: any) => (
-                              <TableRow key={cost.id}>
-                                <TableCell>
-                                  <CostTypeBadge type={cost.costType} />
-                                </TableCell>
-                                <TableCell>{cost.description}</TableCell>
-                                <TableCell>{cost.currency} {cost.amount.toFixed(2)}</TableCell>
-                                <TableCell>{cost.percentage?.toFixed(1) || 'N/A'}%</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>产品名称</TableHead>
+                  <TableHead>SKU</TableHead>
+                  <TableHead>数量</TableHead>
+                  <TableHead>单位</TableHead>
+                  <TableHead className="text-right">单价</TableHead>
+                  <TableHead className="text-right">小计</TableHead>
+                  <TableHead>备注</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {quotation.items?.map((item: any) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{item.productName}</TableCell>
+                    <TableCell>{item.sku}</TableCell>
+                    <TableCell>{item.quantity.toLocaleString()}</TableCell>
+                    <TableCell>{item.unit}</TableCell>
+                    <TableCell className="text-right">
+                      {editingItemId === item.id ? (
+                        <Input
+                          type="number"
+                          value={editingPrice}
+                          onChange={(e) => setEditingPrice(parseFloat(e.target.value) || 0)}
+                          className="price-input"
+                        />
                       ) : (
-                        // 客户只能看到简化的费用说明
-                        <div className="space-y-2 text-sm">
-                          <p className="text-muted-foreground">
-                            此报价已包含产品成本、运输费用、关税、保险费、手续费及其他相关费用。
-                          </p>
-                          <p className="text-muted-foreground">
-                            我们致力于提供完整、透明的报价，确保您收到物有所值的产品和服务。
-                          </p>
-                          <div className="bg-secondary p-3 rounded-md mt-2">
-                            <p className="text-sm font-medium">报价优势</p>
-                            <ul className="list-disc list-inside text-xs space-y-1 mt-1">
-                              <li>专业的产品质量保证</li>
-                              <li>高效的物流配送服务</li>
-                              <li>完善的售后服务支持</li>
-                              <li>灵活的付款条件</li>
-                            </ul>
-                          </div>
-                        </div>
+                        `${quotation.currency} ${
+                          // 如果有定价信息，显示包含利润的价格
+                          pricingInfo 
+                            ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
+                            : item.unitPrice.toFixed(2)
+                        }`
                       )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {quotation.currency} {
+                        // 如果有定价信息，显示包含利润的价格
+                        pricingInfo 
+                          ? (item.totalAmount * (1 + pricingInfo.profitMargin)).toFixed(2)
+                          : item.totalAmount.toFixed(2)
+                      }
+                    </TableCell>
+                    <TableCell>{item.notes || 'N/A'}</TableCell>
+                    <TableCell className="text-right">
+                      {editingItemId === item.id ? (
+                        <div className="edit-actions">
+                          <Button size="sm" onClick={savePriceEdit}>
+                            <Save className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={cancelEdit}>
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          onClick={() => startEditingPrice(item.id, item.unitPrice)}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <TableRow className="font-semibold bg-muted/50">
+                  <TableCell colSpan={6} className="text-right">总计</TableCell>
+                  <TableCell className="text-right">
+                    {quotation.currency} {
+                      // 如果有定价信息，显示包含利润的总价格
+                      pricingInfo 
+                        ? pricingInfo.finalTotalAmount.toFixed(2)
+                        : quotation.totalAmount.toFixed(2)
+                    }
+                  </TableCell>
+                  <TableCell></TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* 成本计算 */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              <Calculator className="mr-2 h-5 w-5" />
+              智能报价计算
+            </CardTitle>
+            <CardDescription>基于贸易条件和运输距离的自动成本计算</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="font-medium mb-3 text-lg">报价信息</h3>
+                  <div className="space-y-3">
+                    <div className="info-item">
+                      <span className="info-label">报价编号</span>
+                      <span className="info-value">{quotation.quotationNumber}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">报价日期</span>
+                      <span className="info-value">{quotation.quotationDate}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">有效期至</span>
+                      <span className="info-value">{quotation.expiryDate}</span>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+                <div>
+                  <h3 className="font-medium mb-3 text-lg">总金额</h3>
+                  <div className="space-y-3">
+                    <div className="info-item">
+                      <span className="info-label">总报价金额</span>
+                      <span className="total-amount">
+                        {quotation.currency} {
+                          // 如果有定价信息，显示包含利润的总价格
+                          pricingInfo 
+                            ? pricingInfo.finalTotalAmount.toFixed(2)
+                            : quotation.totalAmount.toFixed(2)
+                        }
+                      </span>
+                    </div>
+                    {pricingInfo && (
+                      <div className="text-sm text-muted-foreground">
+                        <div className="info-item">
+                          <span className="info-label">成本</span>
+                          <span className="info-value">
+                            {quotation.currency} {pricingInfo.originalTotalAmount.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="info-item">
+                          <span className="info-label">利润</span>
+                          <span className="info-value">
+                            {quotation.currency} {pricingInfo.profitAmount.toFixed(2)} ({(pricingInfo.profitMargin * 100).toFixed(1)}%)
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    <p className="text-sm text-muted-foreground mt-3">
+                      * 此报价包含所有相关费用，有效期至{quotation.expiryDate}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="section-divider"></div>
+
+              <div>
+                <h3 className="font-medium mb-3 text-lg">费用说明</h3>
+                {user?.role === 'admin' ? (
+                  // 管理员可以看到完整成本分解
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>成本类型</TableHead>
+                        <TableHead>说明</TableHead>
+                        <TableHead className="text-right">金额</TableHead>
+                        <TableHead className="text-right">占比</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {quotation.costBreakdowns?.map((cost: any) => (
+                        <TableRow key={cost.id}>
+                          <TableCell>
+                            <CostTypeBadge type={cost.costType} />
+                          </TableCell>
+                          <TableCell>{cost.description}</TableCell>
+                          <TableCell className="text-right">
+                            {cost.currency} {cost.amount.toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {cost.percentage?.toFixed(1) || 'N/A'}%
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  // 客户只能看到简化的费用说明
+                  <div className="space-y-4">
+                    <p className="text-muted-foreground">
+                      此报价已包含产品成本、运输费用、关税、保险费、手续费及其他相关费用。
+                    </p>
+                    <p className="text-muted-foreground">
+                      我们致力于提供完整、透明的报价，确保您收到物有所值的产品和服务。
+                    </p>
+                    <div className="bg-secondary p-4 rounded-md">
+                      <p className="font-medium mb-2">报价优势</p>
+                      <ul className="list-disc list-inside space-y-1 text-sm">
+                        <li>专业的产品质量保证</li>
+                        <li>高效的物流配送服务</li>
+                        <li>完善的售后服务支持</li>
+                        <li>灵活的付款条件</li>
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </TabsContent>
-        </Tabs>
+          </CardContent>
+        </Card>
       </div>
     </MainLayout>
   );

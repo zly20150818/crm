@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     // 转换数据为Excel格式
     const exportData = categories.map((category: any) => ({
       id: category.id,
-      name_cn: category.name_cn,
+      name: category.name,
       name_en: category.name_en || '',
       description: category.description || '',
       productCount: category.products.length,
