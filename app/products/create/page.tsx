@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { MainLayout } from "@/components/layout/main-layout";
 import { ArrowLeft, Save, Upload, Image as ImageIcon } from "lucide-react";
+import { CurrencyConverter } from "@/components/product/currency-converter";
 
 export default function CreateProductPage() {
   const router = useRouter();
@@ -34,7 +35,7 @@ export default function CreateProductPage() {
     categoryId: "",
     description_en: "",
     description: "",
-    unitPrice: "",
+    unitPrice: "", // CNY成本价
     unit: "PCS",
     isActive: "true",
     weight: "",        // 新增：重量
@@ -43,6 +44,7 @@ export default function CreateProductPage() {
     specifications: "", // 新增：规格
     packagingInfo: "",  // 新增：包装信息
   });
+  const [salesPrice, setSalesPrice] = useState<number | null>(null);
 
   // 获取产品类别数据
   useEffect(() => {
@@ -73,6 +75,11 @@ export default function CreateProductPage() {
       ...prev,
       [field]: value
     }));
+  };
+
+  // 处理销售价变化
+  const handleSalesPriceChange = (price: number, currency: string) => {
+    setSalesPrice(price);
   };
 
   // 处理文件选择
@@ -150,7 +157,7 @@ export default function CreateProductPage() {
           sku: formData.sku,
           description_en: formData.description_en,
           description: formData.description,
-          unitPrice: parseFloat(formData.unitPrice) || 0,
+          unitPrice: parseFloat(formData.unitPrice) || 0, // 成本价始终以CNY存储
           unit: formData.unit,
           isActive: formData.isActive === "true",
           categoryId: formData.categoryId || undefined,
@@ -347,7 +354,7 @@ export default function CreateProductPage() {
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="price">单价</Label>
+                    <Label htmlFor="price">成本价 (CNY)</Label>
                     <Input
                       id="price"
                       type="number"
@@ -379,21 +386,20 @@ export default function CreateProductPage() {
                           }
                         }
                       }}
-                      placeholder="输入单价"
+                      placeholder="输入成本价"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="product-status">状态</Label>
+                    <Label htmlFor="currency">货币</Label>
                     <Select 
-                      value={formData.isActive} 
-                      onValueChange={(value) => handleInputChange('isActive', value)}
+                      value="CNY"
+                      disabled
                     >
-                      <SelectTrigger id="product-status">
-                        <SelectValue />
+                      <SelectTrigger id="currency">
+                        <SelectValue placeholder="CNY" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="true">活跃</SelectItem>
-                        <SelectItem value="false">不活跃</SelectItem>
+                        <SelectItem value="CNY">人民币 (CNY)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -483,6 +489,19 @@ export default function CreateProductPage() {
                     placeholder="输入HS编码"
                   />
                 </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>价格信息</CardTitle>
+                <CardDescription>查看不同货币的销售价</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CurrencyConverter 
+                  costPrice={parseFloat(formData.unitPrice) || 0} 
+                  onSalesPriceChange={handleSalesPriceChange} 
+                />
               </CardContent>
             </Card>
 

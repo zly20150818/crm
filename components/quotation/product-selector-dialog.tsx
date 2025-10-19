@@ -267,6 +267,7 @@ export function ProductSelectorDialog({
                   <TableHead>SKU</TableHead>
                   <TableHead>单价</TableHead>
                   <TableHead>数量</TableHead>
+                  <TableHead>总价</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -288,7 +289,7 @@ export function ProductSelectorDialog({
                       </div>
                     </TableCell>
                     <TableCell>{product.sku}</TableCell>
-                    <TableCell>{(product.unitPrice || 0).toFixed(2)}</TableCell>
+                    <TableCell>{product.unitPrice ? product.unitPrice.toFixed(2) : '0.00'}</TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">
                         <Input
@@ -301,6 +302,7 @@ export function ProductSelectorDialog({
                         />
                       </div>
                     </TableCell>
+                    <TableCell>{product.unitPrice ? product.unitPrice.toFixed(2) : '0.00'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

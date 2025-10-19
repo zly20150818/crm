@@ -289,7 +289,7 @@ export function ProductSelector({
                         </div>
                       </TableCell>
                       <TableCell>{product.sku}</TableCell>
-                      <TableCell>{product.unitPrice.toFixed(2)}</TableCell>
+                      <TableCell>{product.unitPrice ? product.unitPrice.toFixed(2) : '0.00'}</TableCell>
                       <TableCell>
                         <div className="flex items-center space-x-2">
                           <Input

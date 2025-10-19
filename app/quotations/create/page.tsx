@@ -49,6 +49,7 @@ import { MainLayout } from "@/components/layout/main-layout";
 import { CustomerSelector } from "@/components/quotation/customer-selector";
 import { ProductSelectorDialog } from "@/components/quotation/product-selector-dialog";
 import { BulkPriceAdjustment } from "@/components/quotation/bulk-price-adjustment";
+import { useExchangeRate } from '@/hooks/use-exchange-rate';
 
 // 添加自定义样式
 const styles = `
@@ -269,7 +270,7 @@ export default function CreateQuotationPage() {
   });
   
   // 添加利润率状态
-  const [profitMargin, setProfitMargin] = useState(0.15);
+  const [profitMargin, setProfitMargin] = useState(0.30); // 默认30%利润率
   
   // 添加批量调价上次输入值状态
   const [lastBulkAdjustment, setLastBulkAdjustment] = useState(0);
@@ -473,6 +474,42 @@ export default function CreateQuotationPage() {
 
   const { totalAmount, totalWeight, totalVolume } = calculateTotals();
 
+  // 添加获取汇率的函数
+  const getExchangeRate = async (fromCurrency: string, toCurrency: string) => {
+    if (fromCurrency === toCurrency) {
+      return { rate: 1, loading: false, error: null };
+    }
+
+    // 只支持涉及CNY的货币转换
+    if (fromCurrency !== 'CNY' && toCurrency !== 'CNY') {
+      return { rate: null, loading: false, error: '只支持涉及人民币(CNY)的货币转换' };
+    }
+
+    try {
+      const response = await fetch('/api/exchange-rates/convert', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: 1,
+          fromCurrency,
+          toCurrency,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        return { rate: data.rate, loading: false, error: null };
+      } else {
+        return { rate: null, loading: false, error: data.error || '获取汇率失败' };
+      }
+    } catch (error: any) {
+      return { rate: null, loading: false, error: error.message || '网络错误' };
+    }
+  };
+
   // 处理客户选择
   const handleCustomerSelect = (customer: any) => {
     setQuotationData(prev => ({ 
@@ -488,22 +525,35 @@ export default function CreateQuotationPage() {
   };
 
   // 处理产品选择确认
-  const handleProductsSelect = (selectedProducts: any[]) => {
-    const newItems = selectedProducts.map((product: any) => ({
-      id: `item_${Date.now()}_${product.id}`,
-      productId: product.id,
-      productName: product.name || product.name_en || '未命名产品',
-      sku: product.sku,
-      quantity: product.quantity || 1,
-      // 使用产品成本价作为基础，但允许单独修改销售价
-      costPrice: parseFloat(product.unitPrice.toFixed(2)), // 成本价
-      unitPrice: parseFloat((product.unitPrice * (1 + profitMargin)).toFixed(2)), // 销售价（默认加上利润）
-      totalAmount: parseFloat((product.unitPrice * (1 + profitMargin) * (product.quantity || 1)).toFixed(2)), // 销售总价
-      currency: quotationData.currency || "USD",
-      unit: product.unit,
-      weight: product.weight || 0,
-      volume: product.volume || 0,
-    }));
+  const handleProductsSelect = async (selectedProducts: any[]) => {
+    // 获取CNY到目标货币的汇率
+    const { rate } = await getExchangeRate('CNY', quotationData.currency);
+    const exchangeRate = rate || 1;
+
+    const newItems = selectedProducts.map((product: any) => {
+      // 成本价始终以CNY计算
+      const costPriceCNY = parseFloat(product.unitPrice.toFixed(2));
+      // 转换为报价货币的成本价
+      const costPrice = parseFloat((costPriceCNY * exchangeRate).toFixed(2));
+      
+      // 销售价 = 成本价 * (1 + 利润率)
+      const unitPrice = parseFloat((costPrice * (1 + profitMargin)).toFixed(2));
+      
+      return {
+        id: `item_${Date.now()}_${product.id}`,
+        productId: product.id,
+        productName: product.name || product.name_en || '未命名产品',
+        sku: product.sku,
+        quantity: product.quantity || 1,
+        costPrice, // 转换后的成本价
+        unitPrice, // 包含利润的销售价
+        totalAmount: parseFloat((unitPrice * (product.quantity || 1)).toFixed(2)), // 销售总价
+        currency: quotationData.currency || "USD",
+        unit: product.unit,
+        weight: product.weight || 0,
+        volume: product.volume || 0,
+      };
+    });
 
     // 只有当没有重复的产品时才添加
     setQuotationItems(prev => {
@@ -553,15 +603,26 @@ export default function CreateQuotationPage() {
   };
 
   // 处理批量调价
-  const handleBulkPriceAdjustment = (adjustmentPercentage: number) => {
+  const handleBulkPriceAdjustment = async (adjustmentPercentage: number) => {
     // 保存上次输入的调整值
     setLastBulkAdjustment(adjustmentPercentage);
     
+    // 获取CNY到目标货币的汇率
+    const { rate } = await getExchangeRate('CNY', quotationData.currency);
+    const exchangeRate = rate || 1;
+    
     setQuotationItems(prevItems => 
       prevItems.map(item => {
-        const newUnitPrice = parseFloat((item.costPrice * (1 + (adjustmentPercentage / 100))).toFixed(2));
+        // 重新计算成本价（基于CNY成本价）
+        const costPriceCNY = parseFloat((item.costPrice / exchangeRate).toFixed(2));
+        const costPrice = parseFloat((costPriceCNY * exchangeRate).toFixed(2));
+        
+        // 计算新的销售价
+        const newUnitPrice = parseFloat((costPrice * (1 + (adjustmentPercentage / 100))).toFixed(2));
+        
         return {
           ...item,
+          costPrice,
           unitPrice: newUnitPrice,
           totalAmount: parseFloat((newUnitPrice * item.quantity).toFixed(2))
         };
@@ -1094,7 +1155,7 @@ export default function CreateQuotationPage() {
                             type="number"
                             min="0"
                             step="0.01"
-                            value={item.costPrice.toFixed(2)}
+                            value={item.costPrice ? item.costPrice.toFixed(2) : '0.00'}
                             readOnly
                             className="w-24 text-right bg-muted"
                           />
@@ -1107,14 +1168,14 @@ export default function CreateQuotationPage() {
                             type="number"
                             min="0"
                             step="0.01"
-                            value={item.unitPrice.toFixed(2)}
+                            value={item.unitPrice ? item.unitPrice.toFixed(2) : '0.00'}
                             onChange={(e) => handleUnitPriceChange(item.id, parseFloat(e.target.value) || 0)}
                             className="w-24 text-right"
                           />
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        {item.currency} {item.totalAmount.toFixed(2)}
+                        {item.currency} {item.totalAmount ? item.totalAmount.toFixed(2) : '0.00'}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button 
@@ -1131,7 +1192,7 @@ export default function CreateQuotationPage() {
                   <TableRow className="font-semibold bg-muted/50">
                     <TableCell colSpan={5} className="text-right">总计</TableCell>
                     <TableCell className="text-right">
-                      {quotationData.currency} {totalAmount.toFixed(2)}
+                      {quotationData.currency} {totalAmount ? totalAmount.toFixed(2) : '0.00'}
                     </TableCell>
                     <TableCell></TableCell>
                   </TableRow>
@@ -1175,7 +1236,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.domesticFreight.toFixed(2)}
+                        value={costData.domesticFreight ? costData.domesticFreight.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, domesticFreight: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1196,7 +1257,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.internationalFreight.toFixed(2)}
+                        value={costData.internationalFreight ? costData.internationalFreight.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, internationalFreight: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1217,7 +1278,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.exportDuty.toFixed(2)}
+                        value={costData.exportDuty ? costData.exportDuty.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, exportDuty: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1238,7 +1299,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.importDuty.toFixed(2)}
+                        value={costData.importDuty ? costData.importDuty.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, importDuty: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1259,7 +1320,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.insurance.toFixed(2)}
+                        value={costData.insurance ? costData.insurance.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, insurance: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1280,7 +1341,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.handlingFee.toFixed(2)}
+                        value={costData.handlingFee ? costData.handlingFee.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, handlingFee: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1301,7 +1362,7 @@ export default function CreateQuotationPage() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={costData.otherCosts.toFixed(2)}
+                        value={costData.otherCosts ? costData.otherCosts.toFixed(2) : '0.00'}
                         onChange={(e) => setCostData({ ...costData, otherCosts: parseFloat(e.target.value) || 0 })}
                         className="pl-8"
                       />
@@ -1350,49 +1411,49 @@ export default function CreateQuotationPage() {
                 <div className="space-y-2">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">产品成本</span>
-                    <span>{quotationData.currency} {totalAmount.toFixed(2)}</span>
+                    <span>{quotationData.currency} {totalAmount ? totalAmount.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">国内运费</span>
-                    <span>{quotationData.currency} {costData.domesticFreight.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.domesticFreight ? costData.domesticFreight.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">国际运费</span>
-                    <span>{quotationData.currency} {costData.internationalFreight.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.internationalFreight ? costData.internationalFreight.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">出口关税</span>
-                    <span>{quotationData.currency} {costData.exportDuty.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.exportDuty ? costData.exportDuty.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">进口关税</span>
-                    <span>{quotationData.currency} {costData.importDuty.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.importDuty ? costData.importDuty.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">保险费</span>
-                    <span>{quotationData.currency} {costData.insurance.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.insurance ? costData.insurance.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">手续费</span>
-                    <span>{quotationData.currency} {costData.handlingFee.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.handlingFee ? costData.handlingFee.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">其他费用</span>
-                    <span>{quotationData.currency} {costData.otherCosts.toFixed(2)}</span>
+                    <span>{quotationData.currency} {costData.otherCosts ? costData.otherCosts.toFixed(2) : '0.00'}</span>
                   </div>
                   <div className="border-t pt-2 mt-2">
                     <div className="flex justify-between font-semibold">
                       <span>总成本</span>
                       <span>
                         {quotationData.currency} {(
-                          totalAmount + 
-                          costData.domesticFreight + 
-                          costData.internationalFreight + 
-                          costData.exportDuty + 
-                          costData.importDuty + 
-                          costData.insurance + 
-                          costData.handlingFee + 
-                          costData.otherCosts
+                          (totalAmount || 0) + 
+                          (costData.domesticFreight || 0) + 
+                          (costData.internationalFreight || 0) + 
+                          (costData.exportDuty || 0) + 
+                          (costData.importDuty || 0) + 
+                          (costData.insurance || 0) + 
+                          (costData.handlingFee || 0) + 
+                          (costData.otherCosts || 0)
                         ).toFixed(2)}
                       </span>
                     </div>
@@ -1402,14 +1463,14 @@ export default function CreateQuotationPage() {
                       <span>最终报价</span>
                       <span>
                         {quotationData.currency} {(
-                          (totalAmount + 
-                          costData.domesticFreight + 
-                          costData.internationalFreight + 
-                          costData.exportDuty + 
-                          costData.importDuty + 
-                          costData.insurance + 
-                          costData.handlingFee + 
-                          costData.otherCosts) * (1 + profitMargin)
+                          ((totalAmount || 0) + 
+                          (costData.domesticFreight || 0) + 
+                          (costData.internationalFreight || 0) + 
+                          (costData.exportDuty || 0) + 
+                          (costData.importDuty || 0) + 
+                          (costData.insurance || 0) + 
+                          (costData.handlingFee || 0) + 
+                          (costData.otherCosts || 0)) * (1 + (profitMargin || 0))
                         ).toFixed(2)}
                       </span>
                     </div>

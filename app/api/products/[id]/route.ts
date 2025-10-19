@@ -34,7 +34,7 @@ export async function GET(
       categoryId: product.categoryId,
       description_en: product.description_en || '',
       description: product.description || '',
-      price: product.costPrice,
+      price: (product as any).costPrice,
       unit: product.unit,
       sku: product.sku,
       images: product.images || [],
@@ -99,7 +99,7 @@ export async function PUT(
       );
     }
 
-    // 更新产品
+    // 更新产品 - 确保成本价以CNY存储
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
       data: {
@@ -134,7 +134,7 @@ export async function PUT(
       categoryId: updatedProduct.categoryId,
       description_en: updatedProduct.description_en || '',
       description: updatedProduct.description || '',
-      price: updatedProduct.costPrice,
+      price: (updatedProduct as any).costPrice, // 成本价始终以CNY存储
       unit: updatedProduct.unit,
       sku: updatedProduct.sku,
       images: updatedProduct.images || [],

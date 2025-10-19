@@ -72,12 +72,12 @@ export async function GET(request: NextRequest) {
       category: product.category?.name || product.category?.name_en || '未分类',
       description_en: product.description_en || '',
       description: product.description || '',
-      price: product.costPrice,
-      minInvestment: product.costPrice, // 假设最低投资是单价
+      price: (product as any).costPrice,
+      minInvestment: (product as any).costPrice, // 假设最低投资是单价
       riskLevel: '中', // 从PostgreSQL数据中没有这个字段，暂时设为默认值
       status: product.isActive ? '活跃' : '不活跃',
       clients: 0, // 从PostgreSQL数据中没有这个字段，暂时设为0
-      totalInvested: product.costPrice * 10, // 临时计算
+      totalInvested: (product as any).costPrice * 10, // 临时计算
       performance: 7.5, // 从PostgreSQL数据中没有这个字段，暂时设为默认值
       features: product.certifications || [], // 使用认证列表作为特性
       unit: product.unit,
@@ -168,12 +168,12 @@ export async function POST(request: NextRequest) {
       category: newProduct.category?.name || '未分类',
       description_en: newProduct.description_en || '',
       description: newProduct.description || '',
-      price: newProduct.costPrice,
-      minInvestment: newProduct.costPrice,
+      price: (newProduct as any).costPrice,
+      minInvestment: (newProduct as any).costPrice,
       riskLevel: '中',
       status: newProduct.isActive ? '活跃' : '不活跃',
       clients: 0,
-      totalInvested: newProduct.costPrice * 10,
+      totalInvested: (newProduct as any).costPrice * 10,
       performance: 7.5,
       features: newProduct.certifications || [],
       unit: newProduct.unit,

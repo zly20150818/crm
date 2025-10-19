@@ -478,7 +478,7 @@ export default function ProductsPage() {
                     </TableCell>
                     <TableCell>
                       <div>
-                        <p className="font-medium">${product.price?.toLocaleString() || '0'}</p>
+                        <p className="font-medium">¥{product.price?.toFixed(2) || '0.00'}</p>
                       </div>
                     </TableCell>
                     <TableCell>

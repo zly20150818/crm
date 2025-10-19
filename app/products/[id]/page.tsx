@@ -37,6 +37,8 @@ import {
   Image as ImageIcon
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/main-layout";
+import { CurrencyConverter } from "@/components/product/currency-converter";
+import { PriceDisplay } from "@/components/product/price-display";
 
 // 定义产品类型
 type Product = {
@@ -47,7 +49,7 @@ type Product = {
   categoryId: string | null;
   description_en: string;
   description: string;
-  price: number;
+  price: number; // CNY成本价
   unit: string;
   sku: string;
   images: string[];
@@ -138,23 +140,16 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const handleSave = async () => {
     if (!editedProduct) return;
 
-    // 创建一个新对象，将price字段映射为unitPrice字段发送给API
-    // 确保即使price为undefined也使用product.price作为默认值
-    const productData = {
-      ...editedProduct,
-      unitPrice: editedProduct.price !== undefined ? editedProduct.price : product?.price
-    };
-    
-    // 删除price字段，因为我们已经将其映射为unitPrice
-    delete (productData as any).price;
-
     try {
       const response = await fetch(`/api/products/${resolvedParams.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(productData),
+        body: JSON.stringify({
+          ...editedProduct,
+          unitPrice: editedProduct.price !== undefined ? editedProduct.price : product?.price // 成本价始终以CNY存储
+        }),
       });
 
       const data = await response.json();
@@ -552,7 +547,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label htmlFor="price">单价</Label>
+                        <Label htmlFor="price">成本价 (CNY)</Label>
                         <Input
                           id="price"
                           type="number"
@@ -586,6 +581,23 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                           }}
                         />
                       </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="currency">货币</Label>
+                        <Select 
+                          value="CNY"
+                          disabled
+                        >
+                          <SelectTrigger id="currency">
+                            <SelectValue placeholder="CNY" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="CNY">人民币 (CNY)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label htmlFor="isActive">是否活跃</Label>
                         <Select 
@@ -744,8 +756,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                       <p className="font-medium">{product.unit}</p>
                     </div>
                     <div>
-                      <Label className="text-muted-foreground">单价</Label>
-                      <p className="font-medium">${product.price?.toLocaleString()}</p>
+                      <Label className="text-muted-foreground">成本价</Label>
+                      <p className="font-medium">¥{product.price?.toFixed(2)}</p>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">货币</Label>
+                      <p className="font-medium">CNY</p>
                     </div>
                     <div>
                       <Label className="text-muted-foreground">状态</Label>
@@ -789,6 +805,20 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                     )}
                   </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>价格信息</CardTitle>
+                <CardDescription>产品成本价和不同货币的销售价</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isEditing ? (
+                  <PriceDisplay costPrice={editedProduct?.price || 0} />
+                ) : (
+                  <PriceDisplay costPrice={product?.price || 0} />
                 )}
               </CardContent>
             </Card>
