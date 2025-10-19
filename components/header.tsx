@@ -1,9 +1,8 @@
 "use client"
 
-import { Bell, Search, User, Moon, Sun, Settings, LogOut } from "lucide-react"
+import { Bell, User, Moon, Sun, Settings, LogOut } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +24,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export function Header() {
   const { theme, setTheme } = useTheme()
@@ -33,6 +33,43 @@ export function Header() {
   const { user, logout } = useAuth()
   const router = useRouter()
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [exporters, setExporters] = useState<any[]>([]);
+  const [selectedExporter, setSelectedExporter] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+
+  // 获取出口方信息
+  useEffect(() => {
+    const fetchExporters = async () => {
+      try {
+        const response = await fetch('/api/exporter-info');
+        const data = await response.json();
+        if (response.ok) {
+          setExporters(data.exporters || []);
+          // 设置默认选中的出口方（第一个激活的出口方）
+          const activeExporter = data.exporters?.find((exp: any) => exp.isActive);
+          if (activeExporter) {
+            setSelectedExporter(activeExporter.id);
+            // 保存到本地存储
+            localStorage.setItem('selectedExporterId', activeExporter.id);
+          }
+        }
+      } catch (error) {
+        console.error('获取出口方信息时出错:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchExporters();
+  }, []);
+
+  // 处理出口方切换
+  const handleExporterChange = (exporterId: string) => {
+    setSelectedExporter(exporterId);
+    // 保存到本地存储
+    localStorage.setItem('selectedExporterId', exporterId);
+    // 可以在这里添加其他需要的逻辑，比如刷新页面数据等
+  };
 
   const handleLogout = () => {
     logout()
@@ -49,11 +86,26 @@ export function Header() {
 
   return (
     <header className="flex items-center justify-between px-6 py-4 bg-card border-b">
-      {/* Search */}
+      {/* 出口方选择下拉列表 */}
       <div className="flex items-center space-x-4 flex-1 max-w-md">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input placeholder="搜索" className="pl-10 w-80" />
+        <div className="w-80">
+          <Select value={selectedExporter} onValueChange={handleExporterChange} disabled={loading}>
+            <SelectTrigger>
+              <SelectValue placeholder="选择出口方公司">
+                {exporters.find(exp => exp.id === selectedExporter)?.companyName || "选择出口方公司"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {exporters
+                .filter(exp => exp.isActive) // 只显示激活的出口方
+                .map((exporter) => (
+                  <SelectItem key={exporter.id} value={exporter.id}>
+                    {exporter.companyName}
+                    {exporter.companyNameEn && ` (${exporter.companyNameEn})`}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 

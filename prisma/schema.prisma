@@ -397,6 +397,7 @@ model ShippingMethod {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
   quotations     Quotation[]
+  shippingRates  ShippingRate[] @relation("ShippingMethodToShippingRate")
 }
 
 model DeliveryTerm {
@@ -475,6 +476,7 @@ model OriginPort {
   latitude   Float?
   longitude  Float?
   quotations Quotation[]
+  shippingRates ShippingRate[] @relation("OriginPortToShippingRate")
 }
 
 model DestinationPort {
@@ -491,6 +493,7 @@ model DestinationPort {
   latitude   Float?
   longitude  Float?
   quotations Quotation[]
+  shippingRates ShippingRate[] @relation("DestinationPortToShippingRate")
 }
 
 model ExchangeRate {
@@ -639,4 +642,50 @@ enum AIMessageRole {
   USER
   ASSISTANT
   SYSTEM
+}
+
+// 运价表模型
+model ShippingRate {
+  id              String     @id @default(cuid())
+  originPortId    String
+  destinationPortId String
+  shippingMethodId String
+  containerType   ContainerType
+  weightLimit     Float      @default(0.0)
+  volumeLimit     Float      @default(0.0)
+  baseRate        Float
+  currency        String     @default("USD")
+  fuelSurcharge   Float      @default(0.0)
+  handlingFee     Float      @default(0.0)
+  validFrom       DateTime
+  validTo         DateTime
+  isActive        Boolean    @default(true)
+  notes           String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  
+  originPort      OriginPort     @relation("OriginPortToShippingRate", fields: [originPortId], references: [id])
+  destinationPort DestinationPort @relation("DestinationPortToShippingRate", fields: [destinationPortId], references: [id])
+  shippingMethod  ShippingMethod @relation("ShippingMethodToShippingRate", fields: [shippingMethodId], references: [id])
+  
+  @@index([originPortId, destinationPortId, shippingMethodId])
+}
+
+enum ContainerType {
+  LCL
+  FCL_20FT
+  FCL_40FT
+  FCL_40FT_HC
+  AIR_CARGO
+}
+
+// 利润率配置模型
+model ProfitRateConfig {
+  id          String     @id @default(cuid())
+  tradeTerms  TradeTerms @unique
+  rate        Float
+  description String?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
 }

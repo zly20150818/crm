@@ -8,7 +8,8 @@ import {
   Database, 
   Truck, 
   Package as PackageIcon,
-  Building2
+  Building2,
+  Percent
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -63,6 +64,12 @@ export default function ConfigPage() {
       description: "管理报价和订单的出口方信息",
       icon: Building2,
       path: "/settings/exporter-info"
+    },
+    {
+      title: "利润率配置",
+      description: "管理不同贸易术语的默认利润率",
+      icon: Percent,
+      path: "/settings/profit-rates"
     }
   ]
 

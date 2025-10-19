@@ -203,7 +203,7 @@ export class QuotationService {
         name: true,
         name_en: true,
         sku: true,
-        unitPrice: true,
+        costPrice: true,
         unit: true,
         weight: true, // 添加重量
         volume: true, // 添加体积
@@ -240,7 +240,7 @@ export class QuotationService {
       totalAmount: number;
       notes?: string;
     }[];
-    costBreakdowns: {
+    costBreakdowns?: {
       costType: CostType;
       description: string;
       amount: number;
@@ -251,8 +251,10 @@ export class QuotationService {
     // 生成报价编号
     const quotationNumber = `QP${new Date().getFullYear()}${String(Date.now()).slice(-6)}`;
     
-    // 计算总金额
-    const totalAmount = data.costBreakdowns.reduce((sum, item) => sum + item.amount, 0);
+    // 计算总金额，确保costBreakdowns存在且为数组
+    const totalAmount = data.costBreakdowns && Array.isArray(data.costBreakdowns) 
+      ? data.costBreakdowns.reduce((sum, item) => sum + item.amount, 0)
+      : 0;
     
     // 准备创建数据，过滤掉空值字段
     const createData: any = {
@@ -283,7 +285,11 @@ export class QuotationService {
           notes: item.notes || undefined,
         })),
       },
-      costBreakdowns: {
+    };
+
+    // 如果提供了成本分解数据，则添加到创建数据中
+    if (data.costBreakdowns && Array.isArray(data.costBreakdowns) && data.costBreakdowns.length > 0) {
+      createData.costBreakdowns = {
         create: data.costBreakdowns.map(item => ({
           costType: item.costType,
           description: item.description,
@@ -291,8 +297,8 @@ export class QuotationService {
           currency: item.currency,
           percentage: item.percentage || undefined,
         })),
-      },
-    };
+      };
+    }
 
     // 过滤掉空值字段
     Object.keys(createData).forEach(key => {
@@ -383,7 +389,7 @@ export class QuotationService {
         include: { costBreakdowns: true },
       });
       
-      if (existingQuotation) {
+      if (existingQuotation && existingQuotation.costBreakdowns) {
         totalAmount = existingQuotation.costBreakdowns.reduce((sum, item) => sum + item.amount, 0);
       }
     }

@@ -37,7 +37,7 @@ interface Product {
   name: string;
   name_en?: string;
   sku: string;
-  unitPrice: number;
+  costPrice: number;  // 更改字段名为costPrice
   unit: string;
   weight?: number;
   volume?: number;
@@ -110,14 +110,14 @@ export function ProductSelectorDialog({
       const data = await response.json();
       
       if (response.ok) {
-        // 确保产品数据使用unitPrice字段
-        const productsWithUnitPrice = (data.products || []).map((product: any) => ({
+        // 确保产品数据使用costPrice字段
+        const productsWithCostPrice = (data.products || []).map((product: any) => ({
           ...product,
-          unitPrice: product.unitPrice ?? product.price ?? 0  // 使用unitPrice，如果不存在则使用price，如果都不存在则默认为0
+          costPrice: product.costPrice ?? product.unitPrice ?? product.price ?? 0  // 使用costPrice，如果不存在则使用unitPrice或price，如果都不存在则默认为0
         }));
         
         // 过滤掉已选择的产品
-        const filteredProducts = productsWithUnitPrice.filter(
+        const filteredProducts = productsWithCostPrice.filter(
           (product: Product) => !existingProducts.some(info => info.id === product.id)
         );
         
@@ -263,11 +263,10 @@ export function ProductSelectorDialog({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12"></TableHead>
+                  <TableHead>产品图片</TableHead>
                   <TableHead>产品名称</TableHead>
                   <TableHead>SKU</TableHead>
                   <TableHead>单价</TableHead>
-                  <TableHead>数量</TableHead>
-                  <TableHead>总价</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -283,26 +282,18 @@ export function ProductSelectorDialog({
                       />
                     </TableCell>
                     <TableCell>
+                      <div className="flex items-center justify-center w-16 h-16 bg-gray-200 rounded-md">
+                        <Package className="w-8 h-8 text-gray-400" />
+                      </div>
+                    </TableCell>
+                    <TableCell>
                       <div>{getProductName(product)}</div>
                       <div className="text-xs text-muted-foreground">
                         {product.unit}
                       </div>
                     </TableCell>
                     <TableCell>{product.sku}</TableCell>
-                    <TableCell>{product.unitPrice ? product.unitPrice.toFixed(2) : '0.00'}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center space-x-2">
-                        <Input
-                          type="number"
-                          min="1"
-                          value={getProductQuantity(product.id)}
-                          onChange={(e) => handleQuantityChange(product.id, parseInt(e.target.value) || 1)}
-                          className="w-20"
-                          disabled={!isSelected(product.id)}
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell>{product.unitPrice ? product.unitPrice.toFixed(2) : '0.00'}</TableCell>
+                    <TableCell>{product.costPrice ? product.costPrice.toFixed(2) : '0.00'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

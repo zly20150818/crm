@@ -27,7 +27,8 @@ import {
   Database,
   Package as PackageIcon,
   PanelLeft,
-  PanelRight
+  PanelRight,
+  Percent
 } from "lucide-react"
 import { useState } from "react"
 
@@ -153,7 +154,60 @@ const menuItems = [
     title: "系统设置",
     href: "/settings",
     icon: Settings,
+    children: [
+      {
+        title: "付款条件",
+        href: "/settings/payment-terms",
+        icon: CreditCard,
+      },
+      {
+        title: "装运港",
+        href: "/settings/origin-ports",
+        icon: Database,
+      },
+      {
+        title: "目的港",
+        href: "/settings/destination-ports",
+        icon: Database,
+      },
+      {
+        title: "运输方式",
+        href: "/settings/shipping-methods",
+        icon: Truck,
+      },
+      {
+        title: "交货条件",
+        href: "/settings/delivery-terms",
+        icon: PackageIcon,
+      },
+      {
+        title: "银行信息",
+        href: "/settings/bank-info",
+        icon: CreditCard,
+      },
+      {
+        title: "PayPal配置",
+        href: "/settings/paypal",
+        icon: CreditCard,
+      },
+      {
+        title: "出口方信息",
+        href: "/settings/exporter-info",
+        icon: Building2,
+      },
+      {
+        title: "汇率管理",
+        href: "/settings/exchange-rates",
+        icon: TrendingUp,
+      },
+      {
+        title: "利润率配置",
+        href: "/settings/profit-rates",
+        icon: Percent,
+      },
+    ]
   },
+
 ]
 
 interface SidebarProps {

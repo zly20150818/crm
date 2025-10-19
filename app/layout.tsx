@@ -8,8 +8,8 @@ import { AuthProvider } from "@/components/auth-provider"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "金融CRM系统",
-  description: "专业的金融客户关系管理系统，带AI助手",
+  title: "外贸CRM系统",
+  description: "专业的外贸客户关系管理系统，带AI助手",
     generator: '趣谈AI-徐小夕'
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { 
   Card, 
@@ -11,15 +11,11 @@ import {
   CardTitle 
 } from "@/components/ui/card";
 import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+  Input 
+} from "@/components/ui/input";
+import { 
+  Label 
+} from "@/components/ui/label";
 import { 
   Select,
   SelectContent,
@@ -27,583 +23,320 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { 
+  Textarea 
+} from "@/components/ui/textarea";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { 
+  Badge 
+} from "@/components/ui/badge";
+import { MainLayout } from "@/components/layout/main-layout";
 import {
   ArrowLeft,
-  FileText,
-  Package,
-  Calculator,
   Plus,
   Trash2,
-  Calendar,
-  MapPin,
-  DollarSign,
-  Settings,
+  Calculator,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { TradeTerms } from "@/types/trade";
-import { quotationCalculationService } from "@/services/trade/QuotationCalculationService";
-import { countryPortService } from "@/services/trade/CountryPortService";
-import { MainLayout } from "@/components/layout/main-layout";
-import { CustomerSelector } from "@/components/quotation/customer-selector";
 import { ProductSelectorDialog } from "@/components/quotation/product-selector-dialog";
-import { BulkPriceAdjustment } from "@/components/quotation/bulk-price-adjustment";
-import { useExchangeRate } from '@/hooks/use-exchange-rate';
 
-// 添加自定义样式
-const styles = `
-  .quotation-header {
-    background: linear-gradient(135deg, #f0f4f8, #e2e8f0);
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-  
-  .quotation-title {
-    font-size: 2rem;
-    font-weight: 700;
-    color: #1e293b;
-    margin-bottom: 0.5rem;
-  }
-  
-  .quotation-subtitle {
-    color: #64748b;
-    font-size: 1rem;
-  }
-  
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 1.5rem;
-    margin-bottom: 1.5rem;
-  }
-  
-  .info-card {
-    background: white;
-    border-radius: 0.5rem;
-    padding: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    border: 1px solid #e2e8f0;
-  }
-  
-  .info-card-title {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #1e293b;
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-  }
-  
-  .info-card-title svg {
-    margin-right: 0.5rem;
-  }
-  
-  .info-item {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 0.75rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid #f1f5f9;
-  }
-  
-  .info-item:last-child {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: none;
-  }
-  
-  .info-label {
-    color: #64748b;
-    font-size: 0.875rem;
-  }
-  
-  .info-value {
-    font-weight: 500;
-    color: #1e293b;
-  }
-  
-  .total-amount {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: #0ea5e9;
-  }
-  
-  .items-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 1rem;
-  }
-  
-  .items-table th {
-    background-color: #f8fafc;
-    padding: 0.75rem 1rem;
-    text-align: left;
-    font-weight: 600;
-    color: #1e293b;
-    border-bottom: 2px solid #e2e8f0;
-  }
-  
-  .items-table td {
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid #f1f5f9;
-  }
-  
-  .items-table tr:last-child td {
-    border-bottom: none;
-  }
-  
-  .items-table tr:hover {
-    background-color: #f8fafc;
-  }
-  
-  .text-right {
-    text-align: right;
-  }
-  
-  .text-center {
-    text-align: center;
-  }
-  
-  .section-divider {
-    border-top: 1px solid #e2e8f0;
-    margin: 2rem 0;
-  }
-  
-  .action-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-top: 1.5rem;
-  }
-  
-  .price-input {
-    width: 100px;
-  }
-  
-  .edit-actions {
-    display: flex;
-    gap: 0.5rem;
-    justify-content: flex-end;
-  }
-  
-  @media (max-width: 768px) {
-    .quotation-header {
-      padding: 1rem;
-    }
-    
-    .quotation-title {
-      font-size: 1.5rem;
-    }
-    
-    .info-grid {
-      grid-template-columns: 1fr;
-    }
-    
-    .action-buttons {
-      flex-direction: column;
-    }
-    
-    .action-buttons > * {
-      width: 100%;
-    }
-  }
-`;
+// 产品接口定义
+interface Product {
+  id: string;
+  name: string;
+  name_en?: string;
+  sku: string;
+  costPrice: number;
+  unit: string;
+  weight?: number;
+  volume?: number;
+  hsCode?: string;
+}
 
-export default function CreateQuotationPage() {
+// 付款条件接口定义
+interface PaymentTerm {
+  id: string;
+  name: string;
+  name_en?: string;
+  abbreviation?: string;
+  description: string;
+  description_en?: string;
+  isActive: boolean;
+}
+
+// 添加港口、运输方式、交货条件接口定义
+interface OriginPort {
+  id: string;
+  name: string;
+  name_en?: string;
+  code?: string;
+  city?: string;
+  province?: string;
+  isActive: boolean;
+  isCommon: boolean;
+}
+
+interface DestinationPort {
+  id: string;
+  name: string;
+  name_en?: string;
+  code?: string;
+  city?: string;
+  country?: string;
+  isActive: boolean;
+  isCommon: boolean;
+}
+
+interface ShippingMethod {
+  id: string;
+  name: string;
+  name_en?: string;
+  description?: string;
+  description_en?: string;
+  isActive: boolean;
+}
+
+interface DeliveryTerm {
+  id: string;
+  name: string;
+  name_en?: string;
+  description?: string;
+  description_en?: string;
+  isActive: boolean;
+}
+
+// 报价项目接口定义
+interface QuotationItem {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  hsCode?: string;
+  quantity: number;
+  unit: string;
+  unitCost: number;        // 单位成本
+  profitRate: number;      // 利润率 (%)
+  unitPrice: number;       // 单价
+  totalPrice: number;      // 总价
+}
+
+export default function QuotationCreatePage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { user } = useAuth();
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [quotationId, setQuotationId] = useState<string | null>(null);
   const [customers, setCustomers] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
-  const [countries, setCountries] = useState<any[]>([]);
-  const [ports, setPorts] = useState<any[]>([]);
-  const [paymentTerms, setPaymentTerms] = useState<any[]>([]);
-  const [shippingMethods, setShippingMethods] = useState<any[]>([]);
-  const [deliveryTerms, setDeliveryTerms] = useState<any[]>([]);
-  const [bankInfoList, setBankInfoList] = useState<any[]>([]);
-  const [paypalConfigs, setPaypalConfigs] = useState<any[]>([]);
-  const [exporterInfoList, setExporterInfoList] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [paymentTerms, setPaymentTerms] = useState<PaymentTerm[]>([]); // 添加付款条件状态
+  // 添加新的状态
+  const [originPorts, setOriginPorts] = useState<OriginPort[]>([]);
+  const [destinationPorts, setDestinationPorts] = useState<DestinationPort[]>([]);
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+  const [deliveryTerms, setDeliveryTerms] = useState<DeliveryTerm[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
   
-  // 报价数据状态
-  const [quotationData, setQuotationData] = useState({
-    customer: null as any,
-    quotationDate: new Date().toISOString().split('T')[0],
-    expiryDate: "",
-    tradeTerms: "FOB" as TradeTerms,
-    originCountry: "CN",
-    destinationCountry: "",
-    incotermsPlace: "",
-    originPort: "",
-    destinationPort: "",
-    shippingMethodId: "",
-    deliveryTermId: "",
-    bankInfoId: "",
-    deliveryTime: "",
-    deliveryPlace: "",
-    paypalEmail: "",
-    paymentTermId: "",
-    currency: "USD",
-    notes: "",
-    exporterInfoId: "",
-    quotationNumber: "",
-    termsAndConditions: "",
-    signature: "",
+  // 报价基本信息状态
+  const [quotationInfo, setQuotationInfo] = useState({
+    quotationNumber: "",     // 报价单号
+    quotationDate: new Date().toISOString().split('T')[0], // 报价日期
+    customerInfo: "",        // 客户信息
+    currency: "USD",         // 币种
+    tradeTerms: "FOB" as TradeTerms, // 贸易术语
+    paymentTerms: "",        // 付款方式
+    originPort: "",          // 装运港
+    destinationPort: "",     // 目的港
+    shippingMethod: "",      // 运输方式
+    deliveryTerm: "",        // 交货条件
+    expiryDate: "",          // 报价有效期
+    notes: "",               // 备注
   });
   
-  const [quotationItems, setQuotationItems] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  // 利润率配置状态
+  const [profitRates, setProfitRates] = useState<any[]>([]);
+
+  // 报价项目状态
+  const [quotationItems, setQuotationItems] = useState<QuotationItem[]>([]);
   
-  // 费用数据状态
-  const [costData, setCostData] = useState({
-    domesticFreight: 0,
-    internationalFreight: 0,
-    exportDuty: 0,
-    importDuty: 0,
-    insurance: 0,
-    handlingFee: 0,
-    otherCosts: 0,
+  // 费用状态
+  const [costs, setCosts] = useState({
+    domesticFreight: 0,      // 国内运费
+    internationalFreight: 0, // 国际运费
+    insurance: 0,            // 保险费
+    customsDuty: 0,          // 关税
+    handlingFee: 0,          // 操作费
+    otherCosts: 0,           // 其他费用
   });
   
-  // 添加利润率状态
-  const [profitMargin, setProfitMargin] = useState(0.30); // 默认30%利润率
+  // 汇率表状态
+  const [exchangeRates, setExchangeRates] = useState([
+    { currency: "USD/CNY", rate: 7.2500, validDate: "2025-10-11" },
+    { currency: "EUR/CNY", rate: 7.8500, validDate: "2025-10-11" },
+    { currency: "GBP/CNY", rate: 9.2000, validDate: "2025-10-11" },
+  ]);
   
-  // 添加批量调价上次输入值状态
-  const [lastBulkAdjustment, setLastBulkAdjustment] = useState(0);
+  // 获取当前汇率
+  const getCurrentExchangeRate = () => {
+    const rateInfo = exchangeRates.find(rate => rate.currency.startsWith(quotationInfo.currency));
+    return rateInfo ? rateInfo.rate : 1;
+  };
 
   // 获取数据
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // 检查是否为编辑模式
-        const editId = searchParams.get('editId');
-        
-        // 获取国家和港口数据
-        const countryList = countryPortService.getCountries();
-        setCountries(countryList);
-        
-        // 获取港口数据
-        const [originPortsResponse, destinationPortsResponse] = await Promise.all([
-          fetch('/api/origin-ports'),
-          fetch('/api/destination-ports')
-        ]);
-        
-        const originPortsData = await originPortsResponse.json();
-        const destinationPortsData = await destinationPortsResponse.json();
-        
-        // 合并港口数据
-        const allPorts = [
-          ...(originPortsData.ports || []).map((port: any) => ({
-            id: port.id,
-            name: port.name,
-            code: port.code,
-            country: "CN",
-            city: port.city,
-            type: 'SEAPORT'
-          })),
-          ...(destinationPortsData.ports || []).map((port: any) => ({
-            id: port.id,
-            name: port.name,
-            code: port.code,
-            country: port.country,
-            city: port.city,
-            type: 'SEAPORT'
-          }))
-        ];
-        
-        setPorts(allPorts);
-        
-        // 获取付款条件
-        const paymentTermsResponse = await fetch('/api/payment-terms');
-        const paymentTermsData = await paymentTermsResponse.json();
-        setPaymentTerms(paymentTermsData.paymentTerms || []);
-        
-        // 获取运输方式
-        const shippingMethodsResponse = await fetch('/api/shipping-methods');
-        const shippingMethodsData = await shippingMethodsResponse.json();
-        setShippingMethods(shippingMethodsData.shippingMethods || []);
-        
-        // 获取交货条件
-        const deliveryTermsResponse = await fetch('/api/delivery-terms');
-        const deliveryTermsData = await deliveryTermsResponse.json();
-        setDeliveryTerms(deliveryTermsData.deliveryTerms || []);
-        
-        // 获取银行信息
-        const bankInfoResponse = await fetch('/api/bank-info');
-        const bankInfoData = await bankInfoResponse.json();
-        setBankInfoList(bankInfoData.bankInfoList || []);
-        
-        // 获取PayPal配置
-        const paypalConfigsResponse = await fetch('/api/paypal-config');
-        const paypalConfigsData = await paypalConfigsResponse.json();
-        setPaypalConfigs(paypalConfigsData.config ? [paypalConfigsData.config] : []);
-        
         // 获取客户数据
         const customerResponse = await fetch('/api/quotations/data?type=customers');
         const customerData = await customerResponse.json();
-        setCustomers(customerData.customers);
+        setCustomers(customerData.customers || []);
         
         // 获取产品数据
         const productResponse = await fetch('/api/quotations/data?type=products');
         const productData = await productResponse.json();
-        setProducts(productData.products);
+        setProducts(productData.products || []);
         
-        // 获取出口方信息
-        const exporterInfoResponse = await fetch('/api/exporter-info');
-        const exporterInfoData = await exporterInfoResponse.json();
-        setExporterInfoList(exporterInfoData.exporters || []);
+        // 获取付款条件数据
+        const paymentTermsResponse = await fetch('/api/payment-terms');
+        const paymentTermsData = await paymentTermsResponse.json();
+        setPaymentTerms(paymentTermsData.paymentTerms || []);
         
-        // 如果是编辑模式，获取报价详情
-        if (editId) {
-          setIsEditMode(true);
-          setQuotationId(editId);
-          
-          // 获取报价详情
-          const quotationResponse = await fetch(`/api/quotations/${editId}`);
-          const quotation = await quotationResponse.json();
-          
-          // 设置报价数据
-          setQuotationData({
-            customer: quotation.customer,
-            quotationDate: quotation.quotationDate,
-            expiryDate: quotation.expiryDate,
-            tradeTerms: quotation.tradeTerms,
-            originCountry: quotation.originCountry || "CN",
-            destinationCountry: quotation.destinationCountry,
-            incotermsPlace: quotation.incotermsPlace || "",
-            originPort: quotation.originPortId || "",
-            destinationPort: quotation.destinationPortId || "",
-            shippingMethodId: quotation.shippingMethodId || "",
-            deliveryTermId: quotation.deliveryTermId || "",
-            bankInfoId: quotation.bankInfoId || "",
-            deliveryTime: quotation.deliveryTime || "",
-            deliveryPlace: quotation.deliveryPlace || "",
-            paypalEmail: quotation.paypalEmail || "",
-            paymentTermId: quotation.paymentTermId || "",
-            currency: quotation.currency,
-            notes: quotation.notes || "",
-            exporterInfoId: quotation.exporterInfoId || "",
-            quotationNumber: quotation.quotationNumber || "",
-            termsAndConditions: quotation.termsAndConditions || "",
-            signature: quotation.signature || "",
-          });
-          
-          // 设置报价项目（产品信息）
-          if (quotation.items && Array.isArray(quotation.items)) {
-            const items = quotation.items.map((item: any) => ({
-              id: item.id,
-              productId: item.productId,
-              productName: item.productName,
-              sku: item.sku,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              totalAmount: item.totalAmount,
-              currency: quotation.currency,
-              unit: item.unit || '',
-              weight: item.weight || 0,
-              volume: item.volume || 0,
-            }));
-            setQuotationItems(items);
-          }
-          
-          // 设置费用数据（从成本分解中提取）
-          if (quotation.costBreakdowns && Array.isArray(quotation.costBreakdowns)) {
-            const costDataFromBreakdown: any = {
-              domesticFreight: 0,
-              internationalFreight: 0,
-              exportDuty: 0,
-              importDuty: 0,
-              insurance: 0,
-              handlingFee: 0,
-              otherCosts: 0,
-            };
-            
-            // 从成本分解中提取各项费用
-            quotation.costBreakdowns.forEach((cost: any) => {
-              switch (cost.costType) {
-                case 'DOMESTIC_FREIGHT':
-                  costDataFromBreakdown.domesticFreight = cost.amount;
-                  break;
-                case 'INTERNATIONAL_FREIGHT':
-                  costDataFromBreakdown.internationalFreight = cost.amount;
-                  break;
-                case 'EXPORT_DUTY':
-                  costDataFromBreakdown.exportDuty = cost.amount;
-                  break;
-                case 'IMPORT_DUTY':
-                  costDataFromBreakdown.importDuty = cost.amount;
-                  break;
-                case 'INSURANCE':
-                  costDataFromBreakdown.insurance = cost.amount;
-                  break;
-                case 'HANDLING_FEE':
-                  costDataFromBreakdown.handlingFee = cost.amount;
-                  break;
-                case 'OTHER':
-                  costDataFromBreakdown.otherCosts = cost.amount;
-                  break;
-              }
-            });
-            
-            setCostData(costDataFromBreakdown);
-          }
-        }
+        // 获取装运港数据
+        const originPortsResponse = await fetch('/api/origin-ports');
+        const originPortsData = await originPortsResponse.json();
+        setOriginPorts(originPortsData.ports || []);
         
-        setLoading(false);
+        // 获取目的港数据
+        const destinationPortsResponse = await fetch('/api/destination-ports');
+        const destinationPortsData = await destinationPortsResponse.json();
+        setDestinationPorts(destinationPortsData.ports || []);
+        
+        // 获取运输方式数据
+        const shippingMethodsResponse = await fetch('/api/shipping-methods');
+        const shippingMethodsData = await shippingMethodsResponse.json();
+        setShippingMethods(shippingMethodsData.shippingMethods || []);
+        
+        // 获取交货条件数据
+        const deliveryTermsResponse = await fetch('/api/delivery-terms');
+        const deliveryTermsData = await deliveryTermsResponse.json();
+        setDeliveryTerms(deliveryTermsData.deliveryTerms || []);
+        
+        // 获取利润率配置数据
+        const profitRatesResponse = await fetch('/api/profit-rates');
+        const profitRatesData = await profitRatesResponse.json();
+        setProfitRates(profitRatesData.profitRates || []);
+        
+        // 生成报价单号
+        const newQuotationNumber = `QT${new Date().getFullYear()}${(new Date().getMonth() + 1).toString().padStart(2, '0')}${new Date().getDate().toString().padStart(2, '0')}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+        setQuotationInfo(prev => ({
+          ...prev,
+          quotationNumber: newQuotationNumber
+        }));
+        
       } catch (error) {
         console.error('获取数据时出错:', error);
+      } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [searchParams]);
+  }, []);
 
-  // 监听货币变化，更新报价项目中的货币信息和价格
-  useEffect(() => {
-    const updatePricesOnCurrencyChange = async () => {
-      if (quotationItems.length === 0) return;
-      
-      // 获取新的汇率
-      const { rate } = await getExchangeRate('CNY', quotationData.currency);
-      const exchangeRate = rate || 1;
-      
-      // 更新所有报价项目的价格
-      setQuotationItems(prevItems => 
-        prevItems.map(item => {
-          // 重新计算基于CNY的成本价和销售价
-          const costPriceCNY = parseFloat((item.costPrice / (item.currency === 'CNY' ? 1 : (rate || 1))).toFixed(2));
-          const costPrice = parseFloat((costPriceCNY * exchangeRate).toFixed(2));
-          const unitPrice = parseFloat((costPrice * (1 + profitMargin)).toFixed(2));
-          
-          return {
-            ...item,
-            costPrice,
-            unitPrice,
-            totalAmount: parseFloat((unitPrice * item.quantity).toFixed(2)),
-            currency: quotationData.currency
-          };
-        })
-      );
-    };
+  // 处理基本信息变更
+  const handleInfoChange = (field: string, value: string) => {
+    setQuotationInfo(prev => ({ ...prev, [field]: value }));
     
-    updatePricesOnCurrencyChange();
-  }, [quotationData.currency]);
-
-  // 计算总金额
-  const calculateTotals = () => {
-    const totalAmount = quotationItems.reduce((sum, item) => sum + item.totalAmount, 0);
-    const totalWeight = quotationItems.reduce((sum, item) => sum + (item.weight * item.quantity), 0);
-    const totalVolume = quotationItems.reduce((sum, item) => sum + (item.volume * item.quantity), 0);
-
-    return { totalAmount, totalWeight, totalVolume };
-  };
-
-  const { totalAmount, totalWeight, totalVolume } = calculateTotals();
-
-  // 添加获取汇率的函数
-  const getExchangeRate = async (fromCurrency: string, toCurrency: string) => {
-    if (fromCurrency === toCurrency) {
-      return { rate: 1, loading: false, error: null };
-    }
-
-    // 只支持涉及CNY的货币转换
-    if (fromCurrency !== 'CNY' && toCurrency !== 'CNY') {
-      return { rate: null, loading: false, error: '只支持涉及人民币(CNY)的货币转换' };
-    }
-
-    try {
-      const response = await fetch('/api/exchange-rates/convert', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: 1,
-          fromCurrency,
-          toCurrency,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        return { rate: data.rate, loading: false, error: null };
-      } else {
-        return { rate: null, loading: false, error: data.error || '获取汇率失败' };
-      }
-    } catch (error: any) {
-      return { rate: null, loading: false, error: error.message || '网络错误' };
+    // 如果是贸易术语变更，需要重新计算所有项目的价格
+    if (field === 'tradeTerms') {
+      recalculateAllItems(value as TradeTerms);
     }
   };
 
-  // 处理客户选择
-  const handleCustomerSelect = (customer: any) => {
-    setQuotationData(prev => ({ 
-      ...prev, 
-      customer, 
-      destinationCountry: customer.country || ""
-    }));
+  // 重新计算所有项目的价格
+  const recalculateAllItems = (tradeTerms: TradeTerms) => {
+    setQuotationItems(prevItems => 
+      prevItems.map(item => {
+        // 根据贸易术语获取对应的默认利润率
+        const profitRateConfig = profitRates.find(rate => rate.tradeTerms === tradeTerms);
+        const profitRate = profitRateConfig ? profitRateConfig.rate : 15; // 默认15%
+        
+        // 根据贸易术语和利润率计算单价
+        let unitPrice = item.unitCost * (1 + profitRate / 100);
+        
+        // 如果是CIF贸易术语，需要加上额外费用
+        if (tradeTerms === "CIF") {
+          // CIF价格 = FOB价格 + 海运费 + 保险费
+          // 这里我们简化处理，假设海运费和保险费已包含在成本中
+          // 实际应用中可能需要更复杂的计算逻辑
+        }
+        
+        // 重新计算总价
+        const totalPrice = unitPrice * item.quantity;
+        
+        return {
+          ...item,
+          profitRate, // 更新利润率
+          unitPrice,
+          totalPrice
+        };
+      })
+    );
   };
 
-  // 处理产品选择
-  const handleAddItem = () => {
-    setIsProductSelectorOpen(true);
-  };
-
-  // 处理产品选择确认
-  const handleProductsSelect = async (selectedProducts: any[]) => {
-    // 获取CNY到目标货币的汇率
-    const { rate } = await getExchangeRate('CNY', quotationData.currency);
-    const exchangeRate = rate || 1;
-
-    const newItems = selectedProducts.map((product: any) => {
-      // 成本价始终以CNY计算
-      const costPriceCNY = parseFloat(product.unitPrice.toFixed(2));
-      // 转换为报价货币的成本价
-      const costPrice = parseFloat((costPriceCNY * exchangeRate).toFixed(2));
-      
-      // 销售价 = 成本价 * (1 + 利润率)
-      const unitPrice = parseFloat((costPrice * (1 + profitMargin)).toFixed(2));
+  // 添加产品到报价
+  const handleAddProducts = (selectedProducts: Product[]) => {
+    const newItems = selectedProducts.map(product => {
+      const unitCost = product.costPrice || 0;
+      // 获取当前贸易术语的默认利润率
+      const currentTradeTerm = quotationInfo.tradeTerms;
+      const profitRateConfig = profitRates.find(rate => rate.tradeTerms === currentTradeTerm);
+      const profitRate = profitRateConfig ? profitRateConfig.rate : 15; // 默认15%
+      const unitPrice = unitCost * (1 + profitRate / 100);
       
       return {
         id: `item_${Date.now()}_${product.id}`,
         productId: product.id,
         productName: product.name || product.name_en || '未命名产品',
         sku: product.sku,
-        quantity: product.quantity || 1,
-        costPrice, // 转换后的成本价
-        unitPrice, // 包含利润的销售价
-        totalAmount: parseFloat((unitPrice * (product.quantity || 1)).toFixed(2)), // 销售总价
-        currency: quotationData.currency || "USD",
-        unit: product.unit,
-        weight: product.weight || 0,
-        volume: product.volume || 0,
+        hsCode: product.hsCode || '',
+        quantity: 1,
+        unit: product.unit || 'PCS',
+        unitCost,
+        profitRate,
+        unitPrice,
+        totalPrice: unitPrice // 默认数量为1
       };
     });
-
-    // 只有当没有重复的产品时才添加
-    setQuotationItems(prev => {
-      const existingProductIds = new Set(prev.map((item: any) => item.productId));
-      const uniqueNewItems = newItems.filter((item: any) => !existingProductIds.has(item.productId));
-      return [...prev, ...uniqueNewItems];
-    });
+    
+    setQuotationItems(prev => [...prev, ...newItems]);
+    setIsProductSelectorOpen(false);
   };
 
-  // 处理数量修改
-  const handleQuantityChange = (itemId: string, quantity: number) => {
+  // 移除报价项目
+  const removeQuotationItem = (index: number) => {
+    setQuotationItems(prevItems => prevItems.filter((_, i) => i !== index));
+  };
+
+  // 处理产品数量变更
+  const handleQuantityChange = (index: number, value: string) => {
+    const newQuantity = Math.max(1, parseInt(value) || 1);
     setQuotationItems(prevItems => 
-      prevItems.map(item => {
-        if (item.id === itemId) {
-          const newQuantity = Math.max(1, quantity);
+      prevItems.map((item, i) => {
+        if (i === index) {
+          const unitPrice = item.unitCost * (1 + item.profitRate / 100);
+          const totalPrice = unitPrice * newQuantity;
+          
           return {
             ...item,
             quantity: newQuantity,
-            totalAmount: parseFloat((item.unitPrice * newQuantity).toFixed(2))
+            unitPrice,
+            totalPrice
           };
         }
         return item;
@@ -611,16 +344,20 @@ export default function CreateQuotationPage() {
     );
   };
 
-  // 处理单价修改（销售价）
-  const handleUnitPriceChange = (itemId: string, unitPrice: number) => {
+  // 处理利润率变更
+  const handleProfitRateChange = (index: number, value: string) => {
+    const newProfitRate = parseFloat(value) || 0;
     setQuotationItems(prevItems => 
-      prevItems.map(item => {
-        if (item.id === itemId) {
-          const newUnitPrice = Math.max(0, parseFloat(unitPrice.toFixed(2)));
+      prevItems.map((item, i) => {
+        if (i === index) {
+          const unitPrice = item.unitCost * (1 + newProfitRate / 100);
+          const totalPrice = unitPrice * item.quantity;
+          
           return {
             ...item,
-            unitPrice: newUnitPrice,
-            totalAmount: parseFloat((newUnitPrice * item.quantity).toFixed(2))
+            profitRate: newProfitRate,
+            unitPrice,
+            totalPrice
           };
         }
         return item;
@@ -628,754 +365,782 @@ export default function CreateQuotationPage() {
     );
   };
 
-  // 处理删除项目
-  const handleRemoveItem = (itemId: string) => {
-    setQuotationItems(quotationItems.filter(item => item.id !== itemId));
-  };
-
-  // 处理批量调价
-  const handleBulkPriceAdjustment = async (adjustmentPercentage: number) => {
-    // 保存上次输入的调整值
-    setLastBulkAdjustment(adjustmentPercentage);
-    
-    // 获取CNY到目标货币的汇率
-    const { rate } = await getExchangeRate('CNY', quotationData.currency);
-    const exchangeRate = rate || 1;
-    
+  // 统一调整所有产品的利润率
+  const handleUniformProfitRateChange = (value: string) => {
+    const newProfitRate = parseFloat(value) || 0;
     setQuotationItems(prevItems => 
       prevItems.map(item => {
-        // 重新计算成本价（基于CNY成本价）
-        const costPriceCNY = parseFloat((item.costPrice / exchangeRate).toFixed(2));
-        const costPrice = parseFloat((costPriceCNY * exchangeRate).toFixed(2));
-        
-        // 计算新的销售价
-        const newUnitPrice = parseFloat((costPrice * (1 + (adjustmentPercentage / 100))).toFixed(2));
+        const unitPrice = item.unitCost * (1 + newProfitRate / 100);
+        const totalPrice = unitPrice * item.quantity;
         
         return {
           ...item,
-          costPrice,
-          unitPrice: newUnitPrice,
-          totalAmount: parseFloat((newUnitPrice * item.quantity).toFixed(2))
+          profitRate: newProfitRate,
+          unitPrice,
+          totalPrice
         };
       })
     );
   };
 
+  // 处理费用变更
+  const handleExpenseChange = (field: string, value: string) => {
+    const numericValue = parseFloat(value) || 0;
+    setCosts(prev => ({ ...prev, [field]: numericValue }));
+  };
+
+  // 计算总重量和总体积
+  const calculateTotalWeightAndVolume = () => {
+    const totalWeight = quotationItems.reduce((sum, item) => {
+      const product = products.find(p => p.id === item.productId);
+      return sum + (product?.weight || 0) * item.quantity;
+    }, 0);
+    
+    const totalVolume = quotationItems.reduce((sum, item) => {
+      const product = products.find(p => p.id === item.productId);
+      return sum + (product?.volume || 0) * item.quantity;
+    }, 0);
+    
+    return { totalWeight, totalVolume };
+  };
+
+  // 自动计算费用（基于重量和体积）
+  const calculateCostsAutomatically = () => {
+    const { totalWeight, totalVolume } = calculateTotalWeightAndVolume();
+    
+    // 根据贸易术语确定需要计算的费用
+    let domesticFreight = 0;
+    let internationalFreight = 0;
+    let insurance = 0;
+    let customsDuty = 0;
+    
+    // 国内运费：所有贸易术语都可能产生
+    domesticFreight = totalWeight * 10;
+    
+    // 根据不同的贸易术语计算相应的费用
+    switch (quotationInfo.tradeTerms) {
+      case "FOB":
+        // FOB条件下，国际运费和保险费由买方承担，不包含在报价中
+        internationalFreight = 0;
+        insurance = 0;
+        // 关税通常由买方在目的港支付，但也可以根据业务需要包含
+        customsDuty = 0;
+        break;
+        
+      case "CIF":
+        // CIF条件下，卖方需要支付国际运费和保险费
+        internationalFreight = totalVolume * 50;
+        insurance = quotationItems.reduce((sum, item) => sum + item.unitCost * item.quantity, 0) * 0.001;
+        // 关税通常由买方在目的港支付
+        customsDuty = 0;
+        break;
+        
+      case "EXW":
+        // EXW条件下，所有费用由买方承担
+        internationalFreight = 0;
+        insurance = 0;
+        customsDuty = 0;
+        break;
+        
+      case "DDP":
+        // DDP条件下，卖方承担所有费用，包括国际运费、保险费和关税
+        internationalFreight = totalVolume * 50;
+        insurance = quotationItems.reduce((sum, item) => sum + item.unitCost * item.quantity, 0) * 0.001;
+        // 计算关税：基于产品总成本和HS编码
+        quotationItems.forEach(item => {
+          // 获取产品信息
+          const product = products.find(p => p.id === item.productId);
+          if (product) {
+            // 如果有HS编码，可以根据HS编码计算关税
+            // 这里是一个示例计算逻辑，实际应用中可能需要从数据库获取关税税率
+            if (product.hsCode) {
+              // 假设关税税率为5%，实际应用中应从数据库获取
+              const dutyRate = 0.05;
+              customsDuty += item.unitCost * item.quantity * dutyRate;
+            }
+          }
+        });
+        break;
+        
+      default:
+        // 默认情况下，只计算国内运费
+        internationalFreight = 0;
+        insurance = 0;
+        customsDuty = 0;
+    }
+    
+    setCosts(prev => ({
+      ...prev,
+      domesticFreight,
+      internationalFreight,
+      insurance,
+      customsDuty
+    }));
+  };
+
+  // 计算总计
+  const calculateTotals = () => {
+    const subtotal = quotationItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    const total = quotationItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    
+    // 添加费用总计
+    const totalCosts = Object.values(costs).reduce((sum, cost) => sum + cost, 0);
+    
+    return { subtotal, total, totalCosts };
+  };
+
+  const { subtotal, total, totalCosts } = calculateTotals();
+  const { totalWeight, totalVolume } = calculateTotalWeightAndVolume();
+
   // 处理提交
   const handleSubmit = async () => {
-    // 计算成本分解
-    const productCost = totalAmount;
-    const domesticFreight = costData.domesticFreight;
-    const internationalFreight = costData.internationalFreight;
-    const exportDuty = costData.exportDuty;
-    const importDuty = costData.importDuty;
-    const insurance = costData.insurance;
-    const handlingFee = costData.handlingFee;
-    const otherCosts = costData.otherCosts;
-
-    const totalCost = productCost + domesticFreight + internationalFreight + 
-                      exportDuty + importDuty + insurance + handlingFee + otherCosts;
-    
-    const costBreakdown = [
-      { 
-        id: "cost_001", 
-        costType: "PRODUCT_COST", 
-        description: "产品成本", 
-        amount: productCost, 
-        currency: quotationData.currency || "USD",
-        percentage: (productCost / totalCost) * 100 
-      },
-      { 
-        id: "cost_002", 
-        costType: "DOMESTIC_FREIGHT", 
-        description: "国内运费", 
-        amount: domesticFreight, 
-        currency: quotationData.currency || "USD",
-        percentage: (domesticFreight / totalCost) * 100 
-      },
-      { 
-        id: "cost_003", 
-        costType: "INTERNATIONAL_FREIGHT", 
-        description: "国际运费", 
-        amount: internationalFreight, 
-        currency: quotationData.currency || "USD",
-        percentage: (internationalFreight / totalCost) * 100 
-      },
-      { 
-        id: "cost_004", 
-        costType: "EXPORT_DUTY", 
-        description: "出口关税", 
-        amount: exportDuty, 
-        currency: quotationData.currency || "USD",
-        percentage: (exportDuty / totalCost) * 100 
-      },
-      { 
-        id: "cost_005", 
-        costType: "IMPORT_DUTY", 
-        description: "进口关税", 
-        amount: importDuty, 
-        currency: quotationData.currency || "USD",
-        percentage: (importDuty / totalCost) * 100 
-      },
-      { 
-        id: "cost_006", 
-        costType: "INSURANCE", 
-        description: "保险费", 
-        amount: insurance, 
-        currency: quotationData.currency || "USD",
-        percentage: (insurance / totalCost) * 100 
-      },
-      { 
-        id: "cost_007", 
-        costType: "HANDLING_FEE", 
-        description: "手续费", 
-        amount: handlingFee, 
-        currency: quotationData.currency || "USD",
-        percentage: (handlingFee / totalCost) * 100 
-      },
-      { 
-        id: "cost_008", 
-        costType: "OTHER", 
-        description: "其他费用", 
-        amount: otherCosts, 
-        currency: quotationData.currency || "USD",
-        percentage: (otherCosts / totalCost) * 100 
-      },
-    ];
-
-    // 计算包含利润的价格
-    const finalTotal = costBreakdown.reduce((sum, item) => sum + item.amount, 0);
-    const userProfitMargin = profitMargin;
-    const profitAmount = finalTotal * userProfitMargin;
-    const finalPrice = finalTotal + profitAmount;
-    
-    // 准备提交的数据
-    const quotationToSubmit = {
-      ...quotationData,
-      items: quotationItems,
-      costBreakdowns: costBreakdown,
-      totalAmount: finalPrice,
-      profitMargin: userProfitMargin,
-      profitAmount: profitAmount,
-    };
-
     try {
-      let response;
-      if (isEditMode && quotationId) {
-        // 更新报价
-        response = await fetch(`/api/quotations/${quotationId}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(quotationToSubmit),
-        });
-      } else {
-        // 创建新报价
-        response = await fetch('/api/quotations', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(quotationToSubmit),
-        });
+      // 验证必填字段
+      if (!quotationInfo.customerInfo) {
+        alert('请选择客户信息');
+        return;
       }
+      
+      if (quotationItems.length === 0) {
+        alert('请至少添加一个产品');
+        return;
+      }
+      
+      // 准备API数据
+      const quotationPayload = {
+        customerId: quotationInfo.customerInfo,
+        quotationDate: quotationInfo.quotationDate,
+        expiryDate: quotationInfo.expiryDate,
+        tradeTerms: quotationInfo.tradeTerms,
+        currency: quotationInfo.currency,
+        notes: quotationInfo.notes,
+        paymentTermId: quotationInfo.paymentTerms,
+        originPortId: quotationInfo.originPort,
+        destinationPortId: quotationInfo.destinationPort,
+        shippingMethodId: quotationInfo.shippingMethod,
+        deliveryTermId: quotationInfo.deliveryTerm,
+        items: quotationItems.map(item => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalAmount: item.totalPrice,
+        })),
+      };
+
+      // 发送请求到API
+      const response = await fetch('/api/quotations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(quotationPayload),
+      });
 
       if (response.ok) {
         const result = await response.json();
-        alert(isEditMode ? '报价更新成功' : '报价创建成功');
+        alert('报价创建成功！');
         router.push('/quotations');
       } else {
-        const error = await response.json();
-        alert(`操作失败: ${error.message}`);
+        const errorData = await response.json();
+        alert(`创建失败: ${errorData.error}`);
       }
-    } catch (error: any) {
-      console.error('提交报价时出错:', error);
-      alert(`提交失败: ${error.message}`);
-    }
-  };
-
-  // 处理返回
-  const handleBack = () => {
-    router.push('/quotations');
-  };
-
-  // 自动计算费用
-  const handleAutoCalculate = async () => {
-    try {
-      const { totalAmount, totalWeight, totalVolume } = calculateTotals();
-      
-      // 计算国内运费 (以CNY计算)
-      const domesticFreightCNY = quotationCalculationService.calculateDomesticShipping({
-        weight: totalWeight,
-        volume: totalVolume,
-        distance: 12000, // 默认距离
-        origin: "上海",
-        destination: "纽约"
-      });
-      
-      // 计算出口关税 (以CNY计算)
-      const exportDutyCNY = quotationCalculationService.calculateExportDuty(
-        totalAmount, 
-        "LED Products", 
-        quotationData.destinationCountry || "US"
-      );
-      
-      // 计算保险费 (以CNY计算)
-      const insuranceCNY = quotationCalculationService.calculateInsurance(
-        totalAmount + domesticFreightCNY, 
-        quotationData.tradeTerms
-      );
-      
-      // 计算手续费 (以CNY计算)
-      const handlingFeeCNY = quotationCalculationService.calculateHandlingFee(
-        totalAmount, 
-        quotationData.customer?.creditLevel || "B"
-      );
-      
-      // 获取汇率用于显示
-      const { rate } = await getExchangeRate('CNY', quotationData.currency);
-      const exchangeRate = rate || 1;
-      
-      // 更新费用数据，确保所有值都保留两位小数，并转换为显示货币
-      setCostData({
-        domesticFreight: parseFloat((domesticFreightCNY * exchangeRate).toFixed(2)),
-        internationalFreight: 0, // 需要根据实际情况计算
-        exportDuty: parseFloat((exportDutyCNY * exchangeRate).toFixed(2)),
-        importDuty: 0, // 需要根据目的地国家计算
-        insurance: parseFloat((insuranceCNY * exchangeRate).toFixed(2)),
-        handlingFee: parseFloat((handlingFeeCNY * exchangeRate).toFixed(2)),
-        otherCosts: parseFloat(((totalAmount * 0.05) * exchangeRate).toFixed(2)), // 5%的其他费用
-      });
-      
-      alert('费用已自动计算完成');
     } catch (error) {
-      console.error('自动计算费用时出错:', error);
-      alert('自动计算费用失败，请手动输入');
+      console.error('创建时出错:', error);
+      alert('创建失败，请查看控制台了解详情');
     }
   };
 
   if (loading) {
     return (
-      <MainLayout>
-        <div className="container mx-auto py-6">
-          <div className="animate-pulse space-y-4">
-            <div className="h-8 bg-gray-200 rounded w-1/4"></div>
-            <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-            <div className="h-96 bg-gray-200 rounded"></div>
-          </div>
+      <div className="container mx-auto py-6">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+          <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+          <div className="h-96 bg-gray-200 rounded"></div>
         </div>
-      </MainLayout>
+      </div>
     );
   }
 
   return (
     <MainLayout>
-      <style jsx>{styles}</style>
       <div className="container mx-auto py-6">
-        {/* 优化的标题区域 */}
-        <div className="quotation-header">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="quotation-title">{isEditMode ? '编辑外贸报价' : '创建外贸报价'}</h1>
-              <p className="quotation-subtitle">使用优化布局创建报价单</p>
-            </div>
-          </div>
-          
-          <div className="action-buttons">
-            <Button variant="outline" onClick={handleBack}>
+        {/* 产品选择对话框 */}
+        <ProductSelectorDialog
+          open={isProductSelectorOpen}
+          onOpenChange={setIsProductSelectorOpen}
+          onProductsSelect={handleAddProducts}
+          existingProducts={quotationItems.map(item => ({
+            id: item.productId,
+            name: item.productName,
+            sku: item.sku,
+            costPrice: item.unitCost,
+            unit: item.unit,
+          }))}
+        />
+        
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center space-x-4">
+            <Button variant="outline" onClick={() => router.push('/quotations')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               返回
             </Button>
-            <Button 
-              onClick={handleSubmit}
-              disabled={!quotationData.customer || quotationItems.length === 0}
-            >
-              {isEditMode ? '更新报价' : '生成报价'}
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight">外贸报价单</h1>
+              <p className="text-muted-foreground">复刻Excel模板功能</p>
+            </div>
+          </div>
+          <div className="flex space-x-2">
+            <Button variant="outline" onClick={() => router.push('/quotations')}>
+              取消
+            </Button>
+            <Button onClick={handleSubmit}>
+              生成报价
             </Button>
           </div>
         </div>
 
-        {/* 优化的信息展示区域 */}
-        <div className="info-grid">
-          {/* 客户信息卡片 */}
-          <div className="info-card">
-            <div className="info-card-title">
-              <FileText className="h-5 w-5" />
-              客户信息
-            </div>
-            <div className="space-y-3">
-              <div className="info-item">
-                <span className="info-label">客户</span>
-                <span className="info-value">
-                  <CustomerSelector
-                    customers={customers}
-                    selectedCustomer={quotationData.customer}
-                    onCustomerSelect={handleCustomerSelect}
-                  />
-                </span>
+        <div className="grid gap-6">
+          {/* 报价基本信息 */}
+          <Card>
+            <CardHeader>
+              <CardTitle>报价基本信息</CardTitle>
+              <CardDescription>填写报价单的基本信息</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="quotationNumber">报价单号</Label>
+                <Input
+                  id="quotationNumber"
+                  value={quotationInfo.quotationNumber}
+                  onChange={(e) => handleInfoChange('quotationNumber', e.target.value)}
+                  placeholder="自动生成"
+                  readOnly
+                />
               </div>
-              <div className="info-item">
-                <span className="info-label">公司</span>
-                <span className="info-value">
-                  {quotationData.customer?.company_cn || quotationData.customer?.company_en || 'N/A'}
-                </span>
+              
+              <div>
+                <Label htmlFor="quotationDate">报价日期</Label>
+                <Input
+                  id="quotationDate"
+                  type="date"
+                  value={quotationInfo.quotationDate}
+                  onChange={(e) => handleInfoChange('quotationDate', e.target.value)}
+                />
               </div>
-              <div className="info-item">
-                <span className="info-label">国家</span>
-                <span className="info-value">{quotationData.customer?.country || 'N/A'}</span>
+              
+              <div>
+                <Label htmlFor="customerInfo">客户信息</Label>
+                <Select 
+                  value={quotationInfo.customerInfo} 
+                  onValueChange={(value) => handleInfoChange('customerInfo', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择客户" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {customers.map((customer) => (
+                      <SelectItem key={customer.id} value={customer.id}>
+                        <div className="flex justify-between">
+                          <span>{customer.name}</span>
+                          <Badge variant="secondary" className="ml-2">
+                            {customer.creditLevel}
+                          </Badge>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
-          </div>
+              
+              <div>
+                <Label htmlFor="currency">币种</Label>
+                <Select 
+                  value={quotationInfo.currency} 
+                  onValueChange={(value) => handleInfoChange('currency', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">USD</SelectItem>
+                    <SelectItem value="EUR">EUR</SelectItem>
+                    <SelectItem value="GBP">GBP</SelectItem>
+                    <SelectItem value="CNY">CNY</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="tradeTerms">贸易术语</Label>
+                <Select 
+                  value={quotationInfo.tradeTerms} 
+                  onValueChange={(value) => handleInfoChange('tradeTerms', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="EXW">EXW (工厂交货)</SelectItem>
+                    <SelectItem value="FOB">FOB (装运港船上交货)</SelectItem>
+                    <SelectItem value="CIF">CIF (成本加保险费、运费)</SelectItem>
+                    <SelectItem value="DDP">DDP (完税后交货)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="paymentTerms">付款方式</Label>
+                <Select 
+                  value={quotationInfo.paymentTerms} 
+                  onValueChange={(value) => handleInfoChange('paymentTerms', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择付款方式" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {paymentTerms.map((term) => (
+                      <SelectItem key={term.id} value={term.id}>
+                        {term.abbreviation ? `${term.abbreviation} - ${term.name}` : term.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          {/* 报价信息卡片 */}
-          <div className="info-card">
-            <div className="info-card-title">
-              <Calculator className="h-5 w-5" />
-              报价信息
-            </div>
-            <div className="space-y-3">
-              <div className="info-item">
-                <span className="info-label">报价日期</span>
-                <span className="info-value">
-                  <Input
-                    type="date"
-                    value={quotationData.quotationDate}
-                    onChange={(e) => setQuotationData({ ...quotationData, quotationDate: e.target.value })}
-                  />
-                </span>
+              {/* 添加贸易信息字段 */}
+              <div>
+                <Label htmlFor="originPort">装运港</Label>
+                <Select 
+                  value={quotationInfo.originPort} 
+                  onValueChange={(value) => handleInfoChange('originPort', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择装运港" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {originPorts.map((port) => (
+                      <SelectItem key={port.id} value={port.id}>
+                        {port.name}{port.code && ` (${port.code})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="info-item">
-                <span className="info-label">到期日</span>
-                <span className="info-value">
-                  <Input
-                    type="date"
-                    value={quotationData.expiryDate}
-                    onChange={(e) => setQuotationData({ ...quotationData, expiryDate: e.target.value })}
-                  />
-                </span>
+              
+              <div>
+                <Label htmlFor="destinationPort">目的港</Label>
+                <Select 
+                  value={quotationInfo.destinationPort} 
+                  onValueChange={(value) => handleInfoChange('destinationPort', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择目的港" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {destinationPorts.map((port) => (
+                      <SelectItem key={port.id} value={port.id}>
+                        {port.name}{port.country && ` (${port.country})`}{port.code && ` (${port.code})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="info-item">
-                <span className="info-label">贸易条件</span>
-                <span className="info-value">
-                  <Select 
-                    value={quotationData.tradeTerms} 
-                    onValueChange={(value) => setQuotationData({ ...quotationData, tradeTerms: value as TradeTerms })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="FOB">FOB (装运港船上交货)</SelectItem>
-                      <SelectItem value="CIF">CIF (成本加保险费、运费)</SelectItem>
-                      <SelectItem value="EXW">EXW (工厂交货)</SelectItem>
-                      <SelectItem value="DDP">DDP (完税后交货)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </span>
+              
+              <div>
+                <Label htmlFor="shippingMethod">运输方式</Label>
+                <Select 
+                  value={quotationInfo.shippingMethod} 
+                  onValueChange={(value) => handleInfoChange('shippingMethod', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择运输方式" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {shippingMethods.map((method) => (
+                      <SelectItem key={method.id} value={method.id}>
+                        {method.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="info-item">
-                <span className="info-label">货币</span>
-                <span className="info-value">
-                  <Select
-                    value={quotationData.currency}
-                    onValueChange={(value) => setQuotationData({ ...quotationData, currency: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="USD">USD (美元)</SelectItem>
-                      <SelectItem value="EUR">EUR (欧元)</SelectItem>
-                      <SelectItem value="CNY">CNY (人民币)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </span>
+              
+              <div>
+                <Label htmlFor="deliveryTerm">交货条件</Label>
+                <Select 
+                  value={quotationInfo.deliveryTerm} 
+                  onValueChange={(value) => handleInfoChange('deliveryTerm', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择交货条件" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {deliveryTerms.map((term) => (
+                      <SelectItem key={term.id} value={term.id}>
+                        {term.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
-          </div>
 
-          {/* 贸易信息卡片 */}
-          <div className="info-card">
-            <div className="info-card-title">
-              <MapPin className="h-5 w-5" />
-              贸易信息
-            </div>
-            <div className="space-y-3">
-              <div className="info-item">
-                <span className="info-label">起运国</span>
-                <span className="info-value">
-                  <Select
-                    value={quotationData.originCountry}
-                    onValueChange={(value) => setQuotationData({ ...quotationData, originCountry: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CN">中国</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </span>
+              <div>
+                <Label htmlFor="expiryDate">报价有效期</Label>
+                <Input
+                  id="expiryDate"
+                  type="date"
+                  value={quotationInfo.expiryDate}
+                  onChange={(e) => handleInfoChange('expiryDate', e.target.value)}
+                />
               </div>
-              <div className="info-item">
-                <span className="info-label">目的国</span>
-                <span className="info-value">
-                  <Select
-                    value={quotationData.destinationCountry}
-                    onValueChange={(value) => setQuotationData({ ...quotationData, destinationCountry: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {countries.map((country) => (
-                        <SelectItem key={country.code} value={country.code}>
-                          {country.name}
-                        </SelectItem>
+              
+              <div className="md:col-span-2">
+                <Label htmlFor="notes">备注</Label>
+                <Textarea
+                  id="notes"
+                  value={quotationInfo.notes}
+                  onChange={(e) => handleInfoChange('notes', e.target.value)}
+                  placeholder="备注信息"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 产品明细（核心计算区） */}
+          <Card>
+            <CardHeader>
+              <CardTitle>产品明细</CardTitle>
+              <CardDescription>报价产品的详细信息和费用计算</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4 flex flex-wrap items-center gap-4">
+                <Button onClick={() => setIsProductSelectorOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  添加产品
+                </Button>
+                
+                {quotationItems.length > 0 && (
+                  <>
+                    <div className="flex items-center space-x-2">
+                      <Label htmlFor="uniformProfitRate">统一利润率:</Label>
+                      <Input
+                        id="uniformProfitRate"
+                        type="number"
+                        placeholder="输入利润率"
+                        step={1}
+                        className="w-24"
+                        onBlur={(e) => handleUniformProfitRateChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            handleUniformProfitRateChange((e.target as HTMLInputElement).value);
+                          }
+                        }}
+                      />
+                      <span>%</span>
+                    </div>
+                    
+                    {/* 显示当前贸易术语的默认利润率 */}
+                    <div className="text-sm text-muted-foreground">
+                      {(() => {
+                        const currentRate = profitRates.find(rate => rate.tradeTerms === quotationInfo.tradeTerms);
+                        return currentRate ? `当前贸易术语(${quotationInfo.tradeTerms})默认利润率: ${currentRate.rate}%` : '';
+                      })()}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {quotationItems.length > 0 && (
+                <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[100px]">序号</TableHead>
+                        <TableHead>中文名</TableHead>
+                        <TableHead className="w-[120px]">产品型号</TableHead>
+                        <TableHead className="w-[120px]">HS编码</TableHead>
+                        <TableHead className="w-[80px]">数量</TableHead>
+                        <TableHead className="w-[80px]">单位</TableHead>
+                        <TableHead className="w-[100px]">单位成本</TableHead>
+                        <TableHead className="w-[100px]">利润率(%)</TableHead>
+                        <TableHead className="w-[120px]">销售单价</TableHead>
+                        <TableHead className="w-[120px]">总价</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {quotationItems.map((item, index) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="flex items-center space-x-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => removeQuotationItem(index)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                              <span>{index + 1}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.productName}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.sku}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.hsCode || ''}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              value={item.quantity}
+                              onChange={(e) => handleQuantityChange(index, e.target.value)}
+                              className="w-20"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.unit}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.unitCost.toFixed(2)}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center space-x-2">
+                              <Input
+                                type="number"
+                                value={item.profitRate}
+                                onChange={(e) => handleProfitRateChange(index, e.target.value)}
+                                step={1}
+                                className="w-20"
+                              />
+                              <span>%</span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.unitPrice.toFixed(2)}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="w-full py-2">
+                              {item.totalPrice.toFixed(2)}
+                            </div>
+                          </TableCell>
+                        </TableRow>
                       ))}
-                    </SelectContent>
-                  </Select>
-                </span>
-              </div>
-              <div className="info-item">
-                <span className="info-label">利润率</span>
-                <span className="info-value">
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+              
+              {quotationItems.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Calculator className="mx-auto h-12 w-12 mb-2" />
+                  <p>暂无产品，请点击上方"添加产品"按钮添加产品</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 费用计算卡片 */}
+          <Card>
+            <CardHeader>
+              <CardTitle>费用计算</CardTitle>
+              <CardDescription>根据货物重量和体积自动计算或手动输入各项费用</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <Label>总重量 (kg)</Label>
                   <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="1"
-                    value={profitMargin}
-                    onChange={(e) => setProfitMargin(parseFloat(e.target.value))}
-                    className="w-24"
+                    value={totalWeight.toFixed(2)}
+                    readOnly
                   />
-                  <span className="ml-1">%</span>
-                </span>
+                </div>
+                <div>
+                  <Label>总体积 (m³)</Label>
+                  <Input
+                    value={totalVolume.toFixed(3)}
+                    readOnly
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Button onClick={calculateCostsAutomatically} className="w-full">
+                    <Calculator className="mr-2 h-4 w-4" />
+                    自动计算费用
+                  </Button>
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
+              
+              {/* 国内运费：所有贸易术语都显示 */}
+              <div>
+                <Label htmlFor="domesticFreight">国内运费 (CNY)</Label>
+                <Input
+                  id="domesticFreight"
+                  type="number"
+                  value={costs.domesticFreight}
+                  onChange={(e) => handleExpenseChange('domesticFreight', e.target.value)}
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+              
+              {/* 国际运费：仅在CIF和DDP条件下显示 */}
+              {(quotationInfo.tradeTerms === "CIF" || quotationInfo.tradeTerms === "DDP") && (
+                <div>
+                  <Label htmlFor="internationalFreight">国际运费 (CNY)</Label>
+                  <Input
+                    id="internationalFreight"
+                    type="number"
+                    value={costs.internationalFreight}
+                    onChange={(e) => handleExpenseChange('internationalFreight', e.target.value)}
+                    min="0"
+                    step="0.01"
+                  />
+                </div>
+              )}
+              
+              {/* 保险费：仅在CIF和DDP条件下显示 */}
+              {(quotationInfo.tradeTerms === "CIF" || quotationInfo.tradeTerms === "DDP") && (
+                <div>
+                  <Label htmlFor="insurance">保险费 (CNY)</Label>
+                  <Input
+                    id="insurance"
+                    type="number"
+                    value={costs.insurance}
+                    onChange={(e) => handleExpenseChange('insurance', e.target.value)}
+                    min="0"
+                    step="0.01"
+                  />
+                </div>
+              )}
+              
+              {/* 关税：仅在DDP条件下显示 */}
+              {quotationInfo.tradeTerms === "DDP" && (
+                <div>
+                  <Label htmlFor="customsDuty">关税 (CNY)</Label>
+                  <Input
+                    id="customsDuty"
+                    type="number"
+                    value={costs.customsDuty}
+                    onChange={(e) => handleExpenseChange('customsDuty', e.target.value)}
+                    min="0"
+                    step="0.01"
+                  />
+                </div>
+              )}
+              
+              {/* 操作费：所有贸易术语都显示 */}
+              <div>
+                <Label htmlFor="handlingFee">操作费 (CNY)</Label>
+                <Input
+                  id="handlingFee"
+                  type="number"
+                  value={costs.handlingFee}
+                  onChange={(e) => handleExpenseChange('handlingFee', e.target.value)}
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+              
+              {/* 其他费用：所有贸易术语都显示 */}
+              <div>
+                <Label htmlFor="otherCosts">其他费用 (CNY)</Label>
+                <Input
+                  id="otherCosts"
+                  type="number"
+                  value={costs.otherCosts}
+                  onChange={(e) => handleExpenseChange('otherCosts', e.target.value)}
+                  min="0"
+                  step="0.01"
+                />
+              </div>
+              
+              <div className="md:col-span-2 pt-4 border-t">
+                <div className="flex justify-between items-center">
+                  <span className="font-semibold">费用总计:</span>
+                  <span className="text-xl font-bold text-primary">{totalCosts.toFixed(2)} CNY</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
 
-        {/* 产品项目区域 */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Package className="mr-2 h-5 w-5" />
-              产品项目
-            </CardTitle>
-            <CardDescription>添加和管理报价中的产品</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2 mb-4">
-              <Button onClick={handleAddItem}>
-                <Plus className="mr-2 h-4 w-4" />
-                添加产品
-              </Button>
-              <BulkPriceAdjustment 
-                onAdjust={handleBulkPriceAdjustment}
-                lastAdjustment={lastBulkAdjustment}
-              />
-              <Button variant="outline" onClick={handleAutoCalculate}>
-                <Calculator className="mr-2 h-4 w-4" />
-                自动计算费用
-              </Button>
-            </div>
-
-            {quotationItems.length > 0 ? (
+          {/* 隐藏贸易术语对照表和汇率表 */}
+          {/* <Card>
+            <CardHeader>
+              <CardTitle>贸易术语对照表</CardTitle>
+              <CardDescription>不同贸易术语的定义</CardDescription>
+            </CardHeader>
+            <CardContent>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>产品名称</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>单位</TableHead>
-                    <TableHead>数量</TableHead>
-                    <TableHead>成本价</TableHead>
-                    <TableHead>销售价</TableHead>
-                    <TableHead>总价</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead>贸易术语</TableHead>
+                    <TableHead>定义</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {quotationItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{item.productName}</TableCell>
-                      <TableCell>{item.sku}</TableCell>
-                      <TableCell>{item.unit}</TableCell>
-                      <TableCell>
-                        <Input
-                          type="number"
-                          min="1"
-                          value={item.quantity}
-                          onChange={(e) => handleQuantityChange(item.id, parseInt(e.target.value) || 1)}
-                          className="w-20"
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          <span className="mr-1">
-                            {quotationData.currency === 'USD' ? '$' : 
-                             quotationData.currency === 'EUR' ? '€' : '¥'}
-                          </span>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={item.costPrice}
-                            onChange={(e) => {
-                              const newCostPrice = parseFloat(e.target.value) || 0;
-                              // 更新成本价后重新计算销售价
-                              const newUnitPrice = parseFloat((newCostPrice * (1 + profitMargin)).toFixed(2));
-                              setQuotationItems(prevItems =>
-                                prevItems.map(prevItem =>
-                                  prevItem.id === item.id
-                                    ? {
-                                        ...prevItem,
-                                        costPrice: newCostPrice,
-                                        unitPrice: newUnitPrice,
-                                        totalAmount: parseFloat((newUnitPrice * prevItem.quantity).toFixed(2))
-                                      }
-                                    : prevItem
-                                )
-                              );
-                            }}
-                            className="w-24"
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          <span className="mr-1">
-                            {quotationData.currency === 'USD' ? '$' : 
-                             quotationData.currency === 'EUR' ? '€' : '¥'}
-                          </span>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={item.unitPrice}
-                            onChange={(e) => handleUnitPriceChange(item.id, parseFloat(e.target.value) || 0)}
-                            className="w-24"
-                          />
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center">
-                          <span className="mr-1">
-                            {quotationData.currency === 'USD' ? '$' : 
-                             quotationData.currency === 'EUR' ? '€' : '¥'}
-                          </span>
-                          <span>{item.totalAmount.toFixed(2)}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveItem(item.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+                  <TableRow>
+                    <TableCell>EXW (工厂交货)</TableCell>
+                    <TableCell>卖方负责将货物交给买方指定的承运人</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>FOB (装运港船上交货)</TableCell>
+                    <TableCell>卖方负责将货物装上买方指定的船只</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>CIF (成本加保险费、运费)</TableCell>
+                    <TableCell>卖方负责将货物运送到指定港口并支付运费和保险费</TableCell>
+                  </TableRow>
+                  <TableRow>
+                    <TableCell>DDP (完税后交货)</TableCell>
+                    <TableCell>卖方负责将货物运送到买方指定地点并支付所有费用</TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>汇率表</CardTitle>
+              <CardDescription>当前汇率信息</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>币种</TableHead>
+                    <TableHead>汇率</TableHead>
+                    <TableHead>有效期</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {exchangeRates.map(rate => (
+                    <TableRow key={rate.currency}>
+                      <TableCell>{rate.currency}</TableCell>
+                      <TableCell>{rate.rate}</TableCell>
+                      <TableCell>{rate.validDate}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            ) : (
-              <div className="text-center py-8 text-gray-500">
-                <Package className="mx-auto h-12 w-12 mb-2" />
-                <p>暂无产品项目</p>
-                <p className="text-sm">点击"添加产品"按钮添加产品</p>
-              </div>
-            )}
+            </CardContent>
+          </Card> */}
 
-            {quotationItems.length > 0 && (
-              <div className="mt-4 flex justify-end">
-                <div className="text-right">
-                  <div className="text-lg font-semibold">
-                    总计: 
-                    <span className="ml-2">
-                      {quotationData.currency === 'USD' ? '$' : 
-                       quotationData.currency === 'EUR' ? '€' : '¥'}
-                      {totalAmount.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* 费用分解区域 */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <DollarSign className="mr-2 h-5 w-5" />
-              费用分解
-            </CardTitle>
-            <CardDescription>查看和编辑各项费用</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">国内运费</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.domesticFreight}
-                    onChange={(e) => setCostData({ ...costData, domesticFreight: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">国际运费</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.internationalFreight}
-                    onChange={(e) => setCostData({ ...costData, internationalFreight: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">出口关税</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.exportDuty}
-                    onChange={(e) => setCostData({ ...costData, exportDuty: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">进口关税</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.importDuty}
-                    onChange={(e) => setCostData({ ...costData, importDuty: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">保险费</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.insurance}
-                    onChange={(e) => setCostData({ ...costData, insurance: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">手续费</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.handlingFee}
-                    onChange={(e) => setCostData({ ...costData, handlingFee: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-              <div className="border rounded-lg p-4">
-                <Label className="text-sm font-medium">其他费用</Label>
-                <div className="flex items-center mt-1">
-                  <span className="mr-1">
-                    {quotationData.currency === 'USD' ? '$' : 
-                     quotationData.currency === 'EUR' ? '€' : '¥'}
-                  </span>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={costData.otherCosts}
-                    onChange={(e) => setCostData({ ...costData, otherCosts: parseFloat(e.target.value) || 0 })}
-                    className="w-full"
-                  />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 备注和条款区域 */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>备注和条款</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div>
-                <Label>备注</Label>
-                <Textarea
-                  value={quotationData.notes}
-                  onChange={(e) => setQuotationData({ ...quotationData, notes: e.target.value })}
-                  placeholder="添加备注信息"
-                  rows={3}
-                />
-              </div>
-              <div>
-                <Label>条款和条件</Label>
-                <Textarea
-                  value={quotationData.termsAndConditions}
-                  onChange={(e) => setQuotationData({ ...quotationData, termsAndConditions: e.target.value })}
-                  placeholder="添加条款和条件"
-                  rows={3}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 产品选择对话框 */}
-        <ProductSelectorDialog
-          isOpen={isProductSelectorOpen}
-          onClose={() => setIsProductSelectorOpen(false)}
-          onConfirm={handleProductsSelect}
-          products={products}
-        />
+        </div>
       </div>
     </MainLayout>
   );
