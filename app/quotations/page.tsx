@@ -137,10 +137,6 @@ export default function QuotationListPage() {
     router.push('/quotations/create');
   };
 
-  const handleCreateQuotationNew = () => {
-    router.push('/quotations/create/new');
-  };
-
   const handleViewQuotation = (quotationId: string) => {
     router.push(`/quotations/${quotationId}`);
   };
@@ -239,10 +235,6 @@ export default function QuotationListPage() {
               <Button onClick={handleCreateQuotation} className="w-full sm:w-auto">
                 <Plus className="mr-2 h-4 w-4" />
                 新建报价
-              </Button>
-              <Button onClick={handleCreateQuotationNew} variant="outline" className="w-full sm:w-auto">
-                <Plus className="mr-2 h-4 w-4" />
-                新建报价(新布局)
               </Button>
             </div>
           </div>
