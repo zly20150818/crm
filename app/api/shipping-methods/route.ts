@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+// 修改导入，使用全局Prisma客户端
+import { prisma } from '@/lib/prisma';
 
 // GET /api/shipping-methods - 获取所有运输方式
 export async function GET() {

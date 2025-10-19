@@ -1,8 +1,8 @@
 // API route to manage profit rates configuration
+// 修改导入，使用全局Prisma客户端
+import { prisma } from '@/lib/prisma';
 import { NextRequest } from 'next/server';
-import { PrismaClient, TradeTerms } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { TradeTerms } from '@prisma/client';
 
 export async function GET(request: NextRequest) {
   try {

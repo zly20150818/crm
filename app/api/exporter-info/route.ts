@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+// 修改导入，使用全局Prisma客户端
+import { prisma } from '@/lib/prisma'
 
 // GET /api/exporter-info - 获取所有出口方信息
 export async function GET(request: Request) {
@@ -107,7 +106,7 @@ export async function POST(request: Request) {
     }
 
     // 检查是否已存在同名公司
-    const existingExporter = await prisma.exporterInfo.findUnique({
+    const existingExporter = await prisma.exporterInfo.findFirst({
       where: { companyName }
     })
 
@@ -215,11 +214,14 @@ export async function PUT(request: Request) {
     }
 
     // 如果公司名称更改，检查新名称是否已存在
-    const existingExporter = await prisma.exporterInfo.findUnique({
-      where: { companyName }
+    const existingExporter = await prisma.exporterInfo.findFirst({
+      where: { 
+        companyName,
+        NOT: { id }
+      }
     })
 
-    if (existingExporter && existingExporter.id !== id) {
+    if (existingExporter) {
       return NextResponse.json(
         { error: '该公司名称已存在' },
         { status: 400 }
