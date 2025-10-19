@@ -1,8 +1,6 @@
 // app/api/products/route.ts
 import { NextRequest } from 'next/server';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
 
 // 获取产品列表
 export async function GET(request: NextRequest) {
@@ -102,8 +100,6 @@ export async function GET(request: NextRequest) {
       { error: '获取产品列表失败' },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -204,7 +200,5 @@ export async function POST(request: NextRequest) {
       { error: '创建产品失败' },
       { status: 500 }
     );
-  } finally {
-    await prisma.$disconnect();
   }
 }

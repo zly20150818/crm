@@ -1,9 +1,8 @@
 // services/trade/QuotationService.ts
-import { PrismaClient, QuotationStatus, TradeTerms, CostType } from '@prisma/client';
+import { QuotationStatus, TradeTerms, CostType } from '@prisma/client';
 import { exchangeRateService } from './ExchangeRateService';
 import { quotationPricingService } from './QuotationPricingService';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
 
 export class QuotationService {
   /**
@@ -394,74 +393,58 @@ export class QuotationService {
       }
     }
     
-    // 如果没有提供项目且没有现有项目，则抛出错误
-    if (!data.items) {
-      const existingQuotation = await prisma.quotation.findUnique({
-        where: { id },
-        include: { quotationItems: true },
-      });
-      
-      if (existingQuotation && existingQuotation.quotationItems.length === 0) {
-        throw new Error('报价必须至少包含一个项目');
-      }
-    } else if (data.items.length === 0) {
-      throw new Error('报价必须至少包含一个项目');
-    }
-    
-    // 处理日期格式，确保是Date对象
-    let expiryDate: Date | undefined;
-    if (data.expiryDate) {
-      expiryDate = data.expiryDate instanceof Date ? data.expiryDate : new Date(data.expiryDate);
-      // 验证日期有效性
-      if (isNaN(expiryDate.getTime())) {
-        throw new Error('无效的到期日期格式');
-      }
-    }
-    
-    // 过滤掉空值字段
+    // 准备更新数据
     const updateData: any = {
-      expiryDate: expiryDate,
-      tradeTerms: data.tradeTerms,
-      currency: data.currency,
-      notes: data.notes,
-      paymentTermId: data.paymentTermId || undefined, // 添加付款条件ID
-      originPortId: data.originPortId || undefined, // 添加装运港ID
-      destinationPortId: data.destinationPortId || undefined, // 添加目的港ID
-      shippingMethodId: data.shippingMethodId || undefined, // 添加运输方式ID
-      deliveryTermId: data.deliveryTermId || undefined, // 添加交货条件ID
-      bankInfoId: data.bankInfoId || undefined, // 添加银行信息ID
-      deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined, // 添加交货时间
-      deliveryPlace: data.deliveryPlace || undefined, // 添加交货地点
-      paypalEmail: data.paypalEmail || undefined, // 添加PayPal邮箱
-      status: data.status,
-      totalAmount,
-      quotationItems: data.items ? {
+      ...(data.expiryDate !== undefined && { expiryDate: data.expiryDate ? new Date(data.expiryDate) : undefined }),
+      ...(data.tradeTerms !== undefined && { tradeTerms: data.tradeTerms }),
+      ...(data.currency !== undefined && { currency: data.currency }),
+      ...(data.notes !== undefined && { notes: data.notes || undefined }),
+      ...(data.paymentTermId !== undefined && { paymentTermId: data.paymentTermId || undefined }),
+      ...(data.originPortId !== undefined && { originPortId: data.originPortId || undefined }),
+      ...(data.destinationPortId !== undefined && { destinationPortId: data.destinationPortId || undefined }),
+      ...(data.shippingMethodId !== undefined && { shippingMethodId: data.shippingMethodId || undefined }),
+      ...(data.deliveryTermId !== undefined && { deliveryTermId: data.deliveryTermId || undefined }),
+      ...(data.bankInfoId !== undefined && { bankInfoId: data.bankInfoId || undefined }),
+      ...(data.deliveryTime !== undefined && { deliveryTime: data.deliveryTime ? new Date(data.deliveryTime) : undefined }),
+      ...(data.deliveryPlace !== undefined && { deliveryPlace: data.deliveryPlace || undefined }),
+      ...(data.paypalEmail !== undefined && { paypalEmail: data.paypalEmail || undefined }),
+      ...(data.status !== undefined && { status: data.status }),
+      ...(totalAmount !== undefined && { totalAmount }),
+    };
+    
+    // 如果有项目数据，添加到更新数据中
+    if (data.items && data.items.length > 0) {
+      updateData.quotationItems = {
         create: data.items.map(item => ({
           productId: item.productId,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
           totalAmount: item.totalAmount,
-          notes: item.notes,
+          notes: item.notes || undefined,
         })),
-      } : undefined,
-      costBreakdowns: data.costBreakdowns ? {
+      };
+    }
+    
+    // 如果有成本分解数据，添加到更新数据中
+    if (data.costBreakdowns && data.costBreakdowns.length > 0) {
+      updateData.costBreakdowns = {
         create: data.costBreakdowns.map(item => ({
           costType: item.costType,
           description: item.description,
           amount: item.amount,
           currency: item.currency,
-          percentage: item.percentage,
+          percentage: item.percentage || undefined,
         })),
-      } : undefined,
-    };
-
+      };
+    }
+    
     // 过滤掉空值字段
     Object.keys(updateData).forEach(key => {
-      if (updateData[key] === "" || updateData[key] === null || updateData[key] === undefined) {
+      if (updateData[key] === "" || updateData[key] === null) {
         delete updateData[key];
       }
     });
-
+    
     const quotation = await prisma.quotation.update({
       where: { id },
       data: updateData,
@@ -473,12 +456,13 @@ export class QuotationService {
           },
         },
         costBreakdowns: true,
-        paymentTerm: true, // 添加付款条件关联
-        originPort: true, // 添加装运港关联
-        destinationPort: true, // 添加目的港关联
-        shippingMethod: true, // 添加运输方式关联
-        deliveryTerm: true, // 添加交货条件关联
-        bankInfo: true, // 添加银行信息关联
+        paymentTerm: true,
+        originPort: true,
+        destinationPort: true,
+        shippingMethod: true,
+        deliveryTerm: true,
+        bankInfo: true,
+        order: true,
       },
     });
     
@@ -489,189 +473,38 @@ export class QuotationService {
    * 删除报价
    */
   async deleteQuotation(id: string) {
-    // 先删除关联的报价项目
-    await prisma.quotationItem.deleteMany({
-      where: { quotationId: id },
+    // 先检查是否有相关的订单
+    const quotation = await prisma.quotation.findUnique({
+      where: { id },
+      include: { order: true },
     });
     
-    // 再删除关联的成本分解
+    if (!quotation) {
+      throw new Error('报价未找到');
+    }
+    
+    // 如果已有订单关联，不能删除
+    if (quotation.order) {
+      throw new Error('该报价已转换为订单，无法删除');
+    }
+    
+    // 删除报价相关的成本分解
     await prisma.quotationCostBreakdown.deleteMany({
       where: { quotationId: id },
     });
     
-    // 最后删除报价本身
-    const quotation = await prisma.quotation.delete({
+    // 删除报价项目
+    await prisma.quotationItem.deleteMany({
+      where: { quotationId: id },
+    });
+    
+    // 删除报价
+    const deletedQuotation = await prisma.quotation.delete({
       where: { id },
     });
     
-    return quotation;
-  }
-
-  /**
-   * 转换报价货币
-   */
-  async convertQuotationCurrency(quotationId: string, targetCurrency: string) {
-    try {
-      // 获取报价详情
-      const quotation = await prisma.quotation.findUnique({
-        where: { id: quotationId },
-        include: {
-          quotationItems: true,
-          costBreakdowns: true,
-        },
-      });
-
-      if (!quotation) {
-        throw new Error('报价未找到');
-      }
-
-      // 如果货币相同，无需转换
-      if (quotation.currency === targetCurrency) {
-        return quotation;
-      }
-
-      // 获取汇率
-      const exchangeRate = await exchangeRateService.getLatestExchangeRate(
-        quotation.currency,
-        targetCurrency
-      );
-
-      if (!exchangeRate) {
-        throw new Error(`未找到从 ${quotation.currency} 到 ${targetCurrency} 的汇率`);
-      }
-
-      // 转换报价总金额
-      const convertedTotalAmount = quotation.totalAmount * exchangeRate.rate;
-
-      // 转换报价项目金额
-      const convertedItems = quotation.quotationItems.map(item => ({
-        id: item.id,
-        unitPrice: item.unitPrice * exchangeRate.rate,
-        totalAmount: item.totalAmount * exchangeRate.rate,
-      }));
-
-      // 转换成本分解金额
-      const convertedCostBreakdowns = quotation.costBreakdowns.map(cost => ({
-        id: cost.id,
-        amount: cost.amount * exchangeRate.rate,
-      }));
-
-      // 更新报价货币和金额
-      const updatedQuotation = await prisma.quotation.update({
-        where: { id: quotationId },
-        data: {
-          currency: targetCurrency,
-          totalAmount: convertedTotalAmount,
-          quotationItems: {
-            update: convertedItems.map(item => ({
-              where: { id: item.id },
-              data: {
-                unitPrice: item.unitPrice,
-                totalAmount: item.totalAmount,
-              },
-            })),
-          },
-          costBreakdowns: {
-            update: convertedCostBreakdowns.map(cost => ({
-              where: { id: cost.id },
-              data: {
-                amount: cost.amount,
-              },
-            })),
-          },
-        },
-        include: {
-          quotationItems: true,
-          costBreakdowns: true,
-        },
-      });
-
-      return updatedQuotation;
-    } catch (error) {
-      console.error('转换报价货币时出错:', error);
-      throw error;
-    }
-  }
-  
-  /**
-   * 为报价项目计算包含利润的最终价格
-   * 确保向客户显示的价格包含合理的利润
-   */
-  async calculateQuotationWithProfit(quotationId: string) {
-    try {
-      // 获取报价详情和客户信息
-      const quotation = await prisma.quotation.findUnique({
-        where: { id: quotationId },
-        include: {
-          customer: true,
-          quotationItems: {
-            include: {
-              product: true,
-            },
-          },
-        },
-      });
-
-      if (!quotation) {
-        throw new Error('报价未找到');
-      }
-
-      // 获取客户信息
-      const customer = quotation.customer;
-      
-      // 计算总重量和总体积
-      let totalWeight = 0;
-      let totalVolume = 0;
-      
-      quotation.quotationItems.forEach(item => {
-        const product = item.product;
-        if (product) {
-          totalWeight += (product.weight || 0) * item.quantity;
-          totalVolume += (product.volume || 0) * item.quantity;
-        }
-      });
-
-      // 使用定价服务计算包含利润的最终价格
-      const pricingParams = {
-        productCost: quotation.totalAmount, // 基础产品成本
-        quantity: quotation.quotationItems.reduce((sum, item) => sum + item.quantity, 0),
-        unitPrice: quotation.totalAmount, // 这里简化处理
-        totalProductCost: quotation.totalAmount,
-        weight: totalWeight,
-        volume: totalVolume,
-        distance: 12000, // 默认距离，实际应根据起运地和目的地计算
-        origin: "上海",
-        destination: "纽约",
-        tradeTerms: quotation.tradeTerms, // 使用 Prisma 的 TradeTerms 枚举
-        destinationCountry: customer?.country || "US",
-        productType: "General Products",
-        customerCreditLevel: customer?.creditLevel || "B",
-        currency: quotation.currency,
-      };
-
-      // 计算最终价格
-      const pricingResult = quotationPricingService.calculateFinalPrice(pricingParams);
-      
-      // 返回包含利润的价格信息
-      return {
-        quotationId: quotation.id,
-        finalTotalAmount: pricingResult.finalPrice,
-        originalTotalAmount: quotation.totalAmount,
-        profitAmount: pricingResult.profitAmount,
-        profitMargin: pricingResult.profitMargin,
-        items: quotation.quotationItems.map(item => ({
-          ...item,
-          // 这里可以根据需要调整单个项目的利润计算
-          unitPriceWithProfit: item.unitPrice * (1 + pricingResult.profitMargin),
-          totalAmountWithProfit: item.totalAmount * (1 + pricingResult.profitMargin),
-        })),
-      };
-    } catch (error) {
-      console.error('计算报价利润时出错:', error);
-      throw error;
-    }
+    return deletedQuotation;
   }
 }
 
-// 导出默认实例
 export const quotationService = new QuotationService();
