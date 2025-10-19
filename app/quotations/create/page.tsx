@@ -463,6 +463,16 @@ export default function CreateQuotationPage() {
     fetchData();
   }, [searchParams]);
 
+  // 监听货币变化，更新报价项目中的货币信息
+  useEffect(() => {
+    setQuotationItems(prevItems => 
+      prevItems.map(item => ({
+        ...item,
+        currency: quotationData.currency
+      }))
+    );
+  }, [quotationData.currency]);
+
   // 计算总金额
   const calculateTotals = () => {
     const totalAmount = quotationItems.reduce((sum, item) => sum + item.totalAmount, 0);
