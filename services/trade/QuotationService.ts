@@ -505,6 +505,51 @@ export class QuotationService {
     
     return deletedQuotation;
   }
+  
+  /**
+   * 计算包含利润的报价信息
+   */
+  async calculateQuotationWithProfit(id: string) {
+    try {
+      // 获取报价详情
+      const quotation = await prisma.quotation.findUnique({
+        where: { id },
+        include: {
+          customer: true,
+          quotationItems: {
+            include: {
+              product: true,
+            },
+          },
+          costBreakdowns: true,
+        },
+      });
+      
+      if (!quotation) {
+        throw new Error('报价未找到');
+      }
+      
+      // 计算总成本（不含利润）
+      const totalCost = quotation.costBreakdowns?.reduce((sum, item) => sum + item.amount, 0) || 0;
+      
+      // 获取利润信息（从报价总额中减去成本）
+      const profitAmount = quotation.totalAmount - totalCost;
+      const profitMargin = totalCost > 0 ? profitAmount / totalCost : 0;
+      
+      return {
+        quotationId: quotation.id,
+        totalAmount: quotation.totalAmount,
+        totalCost,
+        profitAmount,
+        profitMargin,
+        currency: quotation.currency,
+        costBreakdown: quotation.costBreakdowns || [],
+      };
+    } catch (error) {
+      console.error('计算报价利润信息时出错:', error);
+      throw error;
+    }
+  }
 }
 
 export const quotationService = new QuotationService();

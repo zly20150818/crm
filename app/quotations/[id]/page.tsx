@@ -264,7 +264,7 @@ const CostTypeBadge = ({ type }: { type: CostType }) => {
   );
 };
 
-export default function QuotationDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default function QuotationDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const { user } = useAuth();
   const [quotation, setQuotation] = useState<any>(null);
@@ -275,8 +275,8 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
   const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
   const [isAdjustingAll, setIsAdjustingAll] = useState(false);
   
-  // 使用React.use解包params
-  const { id: quotationId } = use(params);
+  // 直接从params中获取报价ID
+  const { id: quotationId } = params;
 
   useEffect(() => {
     const fetchQuotation = async () => {

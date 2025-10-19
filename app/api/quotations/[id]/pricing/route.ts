@@ -9,7 +9,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { id } = params;
+    const { id } = await params;
     
     if (!id) {
       return Response.json({ error: '缺少报价ID' }, { status: 400 });
