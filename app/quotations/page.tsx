@@ -45,7 +45,8 @@ import {
   Edit,
   Trash,
   Download,
-  Filter
+  Filter,
+  Calculator
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { QuotationStatus, TradeTerms } from "@/types/trade";
@@ -135,6 +136,10 @@ export default function QuotationListPage() {
 
   const handleCreateQuotation = () => {
     router.push('/quotations/create');
+  };
+
+  const handleNewCalculator = () => {
+    router.push('/quotations/new-calculate');
   };
 
   const handleViewQuotation = (quotationId: string) => {
@@ -232,6 +237,10 @@ export default function QuotationListPage() {
               
             </div>
             <div className="flex gap-2">
+              <Button onClick={handleNewCalculator} variant="outline" className="w-full sm:w-auto">
+                <Calculator className="mr-2 h-4 w-4" />
+                新计算器
+              </Button>
               <Button onClick={handleCreateQuotation} className="w-full sm:w-auto">
                 <Plus className="mr-2 h-4 w-4" />
                 新建报价
@@ -239,8 +248,6 @@ export default function QuotationListPage() {
             </div>
           </div>
         </div>
-
-          
 
         <Card className="mt-6">
           <CardHeader>
