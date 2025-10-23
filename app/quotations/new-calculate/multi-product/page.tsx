@@ -1,0 +1,469 @@
+// app/quotations/new-calculate/multi-product/page.tsx
+// 多产品报价计算器
+
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
+import { 
+  Calculator, 
+  Save, 
+  Download, 
+  ArrowLeft,
+  Plus,
+  Trash2,
+  AlertCircle
+} from 'lucide-react';
+import { TradeTerms } from '@/types/trade';
+import { newQuotationService } from '@/services/trade/NewQuotationService';
+
+interface ProductFormData {
+  id: string;
+  productName: string;
+  productCost: string;
+  quantity: string;
+  packagingCost: string;
+  vatRate: string;
+  exportTaxRefundRate: string;
+}
+
+interface DomesticFeesFormData {
+  inlandFreight: string;
+  customsFee: string;
+  portCharges: string;
+  otherDomesticFees: string;
+}
+
+export default function MultiProductQuotationCalculator() {
+  const router = useRouter();
+  
+  const [products, setProducts] = useState<ProductFormData[]>([
+    {
+      id: '1',
+      productName: '产品1',
+      productCost: '25.00',
+      quantity: '5000',
+      packagingCost: '1.50',
+      vatRate: '0.13',
+      exportTaxRefundRate: '0.13'
+    }
+  ]);
+  
+  const [domesticFees, setDomesticFees] = useState<DomesticFeesFormData>({
+    inlandFreight: '1000',
+    customsFee: '500',
+    portCharges: '300',
+    otherDomesticFees: '300'
+  });
+  
+  const [generalParams, setGeneralParams] = useState({
+    profitRate: '0.10',
+    tradeTerms: TradeTerms.FOB,
+    currency: 'USD'
+  });
+
+  const [result, setResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleAddProduct = () => {
+    const newProduct: ProductFormData = {
+      id: Date.now().toString(),
+      productName: `产品${products.length + 1}`,
+      productCost: '0.00',
+      quantity: '0',
+      packagingCost: '0.00',
+      vatRate: '0.13',
+      exportTaxRefundRate: '0.13'
+    };
+    setProducts([...products, newProduct]);
+  };
+
+  const handleRemoveProduct = (id: string) => {
+    if (products.length > 1) {
+      setProducts(products.filter(product => product.id !== id));
+    }
+  };
+
+  const handleProductChange = (id: string, field: keyof ProductFormData, value: string) => {
+    setProducts(products.map(product => 
+      product.id === id ? { ...product, [field]: value } : product
+    ));
+  };
+
+  const handleDomesticFeesChange = (field: keyof DomesticFeesFormData, value: string) => {
+    setDomesticFees({ ...domesticFees, [field]: value });
+  };
+
+  const handleGeneralParamsChange = (field: string, value: string) => {
+    setGeneralParams({ ...generalParams, [field]: value });
+  };
+
+  const calculateQuotation = async () => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const response = await fetch('/api/new-quotations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          products: products.map(p => ({
+            productName: p.productName,
+            productCost: parseFloat(p.productCost),
+            quantity: parseInt(p.quantity),
+            packagingCost: parseFloat(p.packagingCost),
+            vatRate: parseFloat(p.vatRate),
+            exportTaxRefundRate: parseFloat(p.exportTaxRefundRate)
+          })),
+          inlandFreight: parseFloat(domesticFees.inlandFreight),
+          customsFee: parseFloat(domesticFees.customsFee),
+          portCharges: parseFloat(domesticFees.portCharges),
+          otherDomesticFees: parseFloat(domesticFees.otherDomesticFees),
+          profitRate: parseFloat(generalParams.profitRate),
+          tradeTerms: generalParams.tradeTerms,
+          currency: generalParams.currency
+        }),
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to calculate quotation');
+      }
+      
+      setResult(data.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unknown error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container mx-auto py-8">
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center space-x-4">
+          <Button variant="outline" size="sm" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            返回
+          </Button>
+          <h1 className="text-3xl font-bold">多产品FOB报价计算器</h1>
+        </div>
+        <div className="flex space-x-2">
+          <Button onClick={calculateQuotation} disabled={loading}>
+            <Calculator className="h-4 w-4 mr-2" />
+            {loading ? '计算中...' : '计算报价'}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* 输入参数 */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* 产品列表 */}
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>产品列表</CardTitle>
+                  <CardDescription>添加和配置报价产品</CardDescription>
+                </div>
+                <Button onClick={handleAddProduct} size="sm">
+                  <Plus className="h-4 w-4 mr-2" />
+                  添加产品
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {products.map((product, index) => (
+                <Card key={product.id} className="p-4">
+                  <div className="flex justify-between items-center mb-3">
+                    <h3 className="font-medium">{product.productName}</h3>
+                    {products.length > 1 && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => handleRemoveProduct(product.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor={`productName-${product.id}`}>产品名称</Label>
+                      <Input
+                        id={`productName-${product.id}`}
+                        value={product.productName}
+                        onChange={(e) => handleProductChange(product.id, 'productName', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor={`productCost-${product.id}`}>产品单价 (含税)</Label>
+                      <Input
+                        id={`productCost-${product.id}`}
+                        type="number"
+                        step="0.01"
+                        value={product.productCost}
+                        onChange={(e) => handleProductChange(product.id, 'productCost', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor={`quantity-${product.id}`}>数量</Label>
+                      <Input
+                        id={`quantity-${product.id}`}
+                        type="number"
+                        value={product.quantity}
+                        onChange={(e) => handleProductChange(product.id, 'quantity', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor={`packagingCost-${product.id}`}>包装费用 (每件)</Label>
+                      <Input
+                        id={`packagingCost-${product.id}`}
+                        type="number"
+                        step="0.01"
+                        value={product.packagingCost}
+                        onChange={(e) => handleProductChange(product.id, 'packagingCost', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor={`vatRate-${product.id}`}>增值税率</Label>
+                      <Input
+                        id={`vatRate-${product.id}`}
+                        type="number"
+                        step="0.01"
+                        value={product.vatRate}
+                        onChange={(e) => handleProductChange(product.id, 'vatRate', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor={`exportTaxRefundRate-${product.id}`}>出口退税率</Label>
+                      <Input
+                        id={`exportTaxRefundRate-${product.id}`}
+                        type="number"
+                        step="0.01"
+                        value={product.exportTaxRefundRate}
+                        onChange={(e) => handleProductChange(product.id, 'exportTaxRefundRate', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </CardContent>
+          </Card>
+          
+          {/* 国内段费用 */}
+          <Card>
+            <CardHeader>
+              <CardTitle>国内段费用</CardTitle>
+              <CardDescription>所有产品共同承担的国内费用</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="inlandFreight">内陆运费</Label>
+                <Input
+                  id="inlandFreight"
+                  type="number"
+                  step="0.01"
+                  value={domesticFees.inlandFreight}
+                  onChange={(e) => handleDomesticFeesChange('inlandFreight', e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="customsFee">报关费用</Label>
+                <Input
+                  id="customsFee"
+                  type="number"
+                  step="0.01"
+                  value={domesticFees.customsFee}
+                  onChange={(e) => handleDomesticFeesChange('customsFee', e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="portCharges">港杂费</Label>
+                <Input
+                  id="portCharges"
+                  type="number"
+                  step="0.01"
+                  value={domesticFees.portCharges}
+                  onChange={(e) => handleDomesticFeesChange('portCharges', e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="otherDomesticFees">其他国内费用</Label>
+                <Input
+                  id="otherDomesticFees"
+                  type="number"
+                  step="0.01"
+                  value={domesticFees.otherDomesticFees}
+                  onChange={(e) => handleDomesticFeesChange('otherDomesticFees', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+        
+        {/* 右侧：通用参数和结果 */}
+        <div className="space-y-6">
+          {/* 通用参数 */}
+          <Card>
+            <CardHeader>
+              <CardTitle>通用参数</CardTitle>
+              <CardDescription>报价通用设置</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label htmlFor="profitRate">利润率</Label>
+                <Input
+                  id="profitRate"
+                  type="number"
+                  step="0.01"
+                  value={generalParams.profitRate}
+                  onChange={(e) => handleGeneralParamsChange('profitRate', e.target.value)}
+                />
+              </div>
+              
+              <div>
+                <Label>贸易术语</Label>
+                <Select 
+                  value={generalParams.tradeTerms} 
+                  onValueChange={(value) => handleGeneralParamsChange('tradeTerms', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.values(TradeTerms).map(term => (
+                      <SelectItem key={term} value={term}>{term}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="currency">货币</Label>
+                <Input
+                  id="currency"
+                  value={generalParams.currency}
+                  onChange={(e) => handleGeneralParamsChange('currency', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* 计算结果 */}
+          <Card>
+            <CardHeader>
+              <CardTitle>计算结果</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {error && (
+                <div className="flex items-center text-red-600 mb-4">
+                  <AlertCircle className="h-5 w-5 mr-2" />
+                  <span>错误: {error}</span>
+                </div>
+              )}
+              
+              {result ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-blue-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-600">总金额</p>
+                      <p className="text-xl font-bold">{result.currency} {result.totalAmount.toFixed(2)}</p>
+                    </div>
+                    
+                    <div className="bg-green-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-600">利润率</p>
+                      <p className="text-xl font-bold">{(result.profitMargin * 100).toFixed(1)}%</p>
+                    </div>
+                    
+                    <div className="bg-purple-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-600">利润金额</p>
+                      <p className="text-xl font-bold">{result.currency} {result.profitAmount.toFixed(2)}</p>
+                    </div>
+                    
+                    <div className="bg-yellow-50 p-3 rounded-lg">
+                      <p className="text-sm text-gray-600">总成本</p>
+                      <p className="text-xl font-bold">{result.currency} {result.totalCostWithoutProfit.toFixed(2)}</p>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h3 className="font-medium mb-2">各产品报价详情</h3>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>产品</TableHead>
+                          <TableHead className="text-right">数量</TableHead>
+                          <TableHead className="text-right">单价</TableHead>
+                          <TableHead className="text-right">总价</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {result.products.map((product: any, index: number) => (
+                          <TableRow key={index}>
+                            <TableCell>{product.productName}</TableCell>
+                            <TableCell className="text-right">{product.quantity}</TableCell>
+                            <TableCell className="text-right">{result.currency} {product.unitPrice.toFixed(2)}</TableCell>
+                            <TableCell className="text-right">{result.currency} {product.totalPrice.toFixed(2)}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  
+                  <div>
+                    <h3 className="font-medium mb-2">成本分解</h3>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>成本项</TableHead>
+                          <TableHead className="text-right">金额</TableHead>
+                          <TableHead className="text-right">占比</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {result.costBreakdown.map((item: any, index: number) => (
+                          <TableRow key={index}>
+                            <TableCell>{item.description}</TableCell>
+                            <TableCell className="text-right">
+                              {item.currency} {item.amount.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {item.percentage?.toFixed(1) || 'N/A'}%
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  <p>请填写参数并点击"计算报价"按钮</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

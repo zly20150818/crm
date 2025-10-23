@@ -70,7 +70,7 @@ FOB价 = (产品不含税采购价 × (1 - 退税率) + 国内段费用) × (1 +
 
 ## 使用示例
 
-### 输入参数
+### 单产品输入参数
 - 产品单价（含税）: 25.00
 - 数量: 5000
 - 包装费用（每件）: 1.50
@@ -84,7 +84,7 @@ FOB价 = (产品不含税采购价 × (1 - 退税率) + 国内段费用) × (1 +
 - 贸易术语: FOB
 - 货币: USD
 
-### 计算结果
+### 单产品计算结果
 - 总金额: 131,292.30 USD
 - 单价: 26.26 USD
 - 利润率: 10.0%
@@ -99,11 +99,82 @@ FOB价 = (产品不含税采购价 × (1 - 退税率) + 国内段费用) × (1 +
 ### 优化建议
 - 产品成本占比过高，建议与供应商协商更好的价格或寻找替代供应商
 
+## 多产品报价计算
+
+### 多产品计算逻辑
+对于包含多个不同产品的报价单，系统采用以下计算逻辑：
+
+1. **分别计算每个产品的成本**
+   - 每个产品独立计算实际采购成本（含退税）
+   - 每个产品独立计算单位成本
+
+2. **汇总所有产品的总成本**
+   - 所有产品实际采购成本之和
+
+3. **计算共同承担的国内段费用**
+   - 内陆运费、报关费用、港杂费、其他国内费用
+   - 按各产品成本比例分摊到每个产品
+
+4. **计算整体利润**
+   - 基于总成本（所有产品成本 + 国内段费用）计算整体利润
+
+5. **分摊利润到各产品**
+   - 按各产品分摊后的成本比例分摊利润
+
+### 多产品输入参数示例
+```json
+{
+  "products": [
+    {
+      "productName": "T恤",
+      "productCost": 25.00,
+      "quantity": 5000,
+      "packagingCost": 1.50,
+      "vatRate": 0.13,
+      "exportTaxRefundRate": 0.13
+    },
+    {
+      "productName": "牛仔裤",
+      "productCost": 35.00,
+      "quantity": 3000,
+      "packagingCost": 2.00,
+      "vatRate": 0.13,
+      "exportTaxRefundRate": 0.13
+    }
+  ],
+  "inlandFreight": 2000,
+  "customsFee": 1000,
+  "portCharges": 500,
+  "otherDomesticFees": 500,
+  "profitRate": 0.10,
+  "tradeTerms": "FOB",
+  "currency": "USD"
+}
+```
+
+### 多产品计算结果示例
+- 总报价金额: 302,762.83 USD
+- 整体利润率: 10.0%
+- 总利润金额: 27,523.89 USD
+- 总成本（不含利润）: 275,238.94 USD
+
+各产品详细报价：
+1. T恤
+   - 数量: 5000
+   - 单价: 26.18 USD
+   - 总价: 130,884.42 USD
+
+2. 牛仔裤
+   - 数量: 3000
+   - 单价: 36.55 USD
+   - 总价: 109,646.57 USD
+
 ## 前端使用
 
 ### 访问路径
 1. 基础报价计算器: `/quotations/new-calculate`
-2. 详细报价分析: `/quotations/new-calculate/details`
+2. 多产品报价计算器: `/quotations/new-calculate/multi-product`
+3. 详细报价分析: `/quotations/new-calculate/details`
 
 ### 功能特点
 - 直观的参数输入表单
@@ -119,7 +190,7 @@ FOB价 = (产品不含税采购价 × (1 - 退税率) + 国内段费用) × (1 +
 POST /api/new-quotations
 ```
 
-### 请求参数
+### 单产品请求参数
 ```json
 {
   "productCost": 25.00,
@@ -131,6 +202,29 @@ POST /api/new-quotations
   "otherDomesticFees": 300,
   "vatRate": 0.13,
   "exportTaxRefundRate": 0.13,
+  "profitRate": 0.10,
+  "tradeTerms": "FOB",
+  "currency": "USD"
+}
+```
+
+### 多产品请求参数
+```json
+{
+  "products": [
+    {
+      "productName": "产品名称",
+      "productCost": 25.00,
+      "quantity": 5000,
+      "packagingCost": 1.50,
+      "vatRate": 0.13,
+      "exportTaxRefundRate": 0.13
+    }
+  ],
+  "inlandFreight": 1000,
+  "customsFee": 500,
+  "portCharges": 300,
+  "otherDomesticFees": 300,
   "profitRate": 0.10,
   "tradeTerms": "FOB",
   "currency": "USD"
@@ -179,3 +273,4 @@ POST /api/new-quotations
 2. 增值税率和出口退税率应根据实际业务情况设置
 3. 国内段费用已分摊到总成本中，不影响报价总金额的计算
 4. 利润率可根据贸易术语和客户信用等级进行差异化设置
+5. 多产品报价时，国内段费用和利润按各产品成本比例分摊

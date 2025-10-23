@@ -142,6 +142,10 @@ export default function QuotationListPage() {
     router.push('/quotations/new-calculate');
   };
 
+  const handleMultiProductCalculator = () => {
+    router.push('/quotations/new-calculate/multi-product');
+  };
+
   const handleViewQuotation = (quotationId: string) => {
     router.push(`/quotations/${quotationId}`);
   };
@@ -237,6 +241,10 @@ export default function QuotationListPage() {
               
             </div>
             <div className="flex gap-2">
+              <Button onClick={handleMultiProductCalculator} variant="outline" className="w-full sm:w-auto">
+                <Calculator className="mr-2 h-4 w-4" />
+                多产品计算器
+              </Button>
               <Button onClick={handleNewCalculator} variant="outline" className="w-full sm:w-auto">
                 <Calculator className="mr-2 h-4 w-4" />
                 新计算器
