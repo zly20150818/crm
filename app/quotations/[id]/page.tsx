@@ -274,10 +274,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
   const [quotation, setQuotation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pricingInfo, setPricingInfo] = useState<any>(null);
-  const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [editingPrice, setEditingPrice] = useState<number>(0);
-  const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
-  const [isAdjustingAll, setIsAdjustingAll] = useState(false);
 
   useEffect(() => {
     const fetchQuotation = async () => {
@@ -596,109 +592,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
     }
   };
 
-  // 开始编辑单个商品价格
-  const startEditingPrice = (itemId: string, currentPrice: number) => {
-    setEditingItemId(itemId);
-    setEditingPrice(currentPrice);
-  };
-
-  // 保存单个商品价格修改
-  const savePriceEdit = async () => {
-    if (!editingItemId || !quotation) return;
-    
-    try {
-      // 更新报价项目
-      const updatedItems = quotation.items.map((item: any) => 
-        item.id === editingItemId 
-          ? { 
-              ...item, 
-              unitPrice: editingPrice,
-              totalAmount: editingPrice * item.quantity
-            } 
-          : item
-      );
-      
-      // 发送更新请求
-      const response = await fetch(`/api/quotations/${quotationId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ items: updatedItems }),
-      });
-      
-      if (response.ok) {
-        // 重新加载报价数据
-        const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
-        const updatedData = await updatedResponse.json();
-        setQuotation(updatedData);
-        setEditingItemId(null);
-        alert('价格更新成功！');
-      } else {
-        const errorData = await response.json();
-        alert(`价格更新失败: ${errorData.error}`);
-      }
-    } catch (error) {
-      console.error('更新价格时出错:', error);
-      alert('价格更新失败，请查看控制台了解详情');
-    }
-  };
-
-  // 取消编辑
-  const cancelEdit = () => {
-    setEditingItemId(null);
-  };
-
-  // 开始批量调价
-  const startBulkAdjustment = () => {
-    setIsAdjustingAll(true);
-    setBulkAdjustment(0);
-  };
-
-  // 应用批量调价
-  const applyBulkAdjustment = async () => {
-    if (!quotation || bulkAdjustment === 0) return;
-    
-    try {
-      // 计算调整后的价格
-      const adjustmentFactor = 1 + (bulkAdjustment / 100);
-      const updatedItems = quotation.items.map((item: any) => ({
-        ...item,
-        unitPrice: parseFloat((item.unitPrice * adjustmentFactor).toFixed(2)),
-        totalAmount: parseFloat((item.unitPrice * adjustmentFactor * item.quantity).toFixed(2))
-      }));
-      
-      // 发送更新请求
-      const response = await fetch(`/api/quotations/${quotationId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ items: updatedItems }),
-      });
-      
-      if (response.ok) {
-        // 重新加载报价数据
-        const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
-        const updatedData = await updatedResponse.json();
-        setQuotation(updatedData);
-        setIsAdjustingAll(false);
-        alert('批量调价成功！');
-      } else {
-        const errorData = await response.json();
-        alert(`批量调价失败: ${errorData.error}`);
-      }
-    } catch (error) {
-      console.error('批量调价时出错:', error);
-      alert('批量调价失败，请查看控制台了解详情');
-    }
-  };
-
-  // 取消批量调价
-  const cancelBulkAdjustment = () => {
-    setIsAdjustingAll(false);
-  };
-
   if (loading) {
     return (
       <MainLayout>
@@ -897,31 +790,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                 </CardTitle>
                 <CardDescription>报价中包含的所有产品和费用</CardDescription>
               </div>
-              <div className="mt-2 md:mt-0">
-                {isAdjustingAll ? (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      value={bulkAdjustment}
-                      onChange={(e) => setBulkAdjustment(parseFloat(e.target.value) || 0)}
-                      placeholder="调整百分比"
-                      className="w-24"
-                    />
-                    <span>%</span>
-                    <Button size="sm" onClick={applyBulkAdjustment}>
-                      <Save className="h-4 w-4" />
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={cancelBulkAdjustment}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <Button size="sm" onClick={startBulkAdjustment}>
-                    <Edit className="mr-2 h-4 w-4" />
-                    批量调价
-                  </Button>
-                )}
-              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -946,6 +814,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                     <TableCell>{item.quantity.toLocaleString()}</TableCell>
                     <TableCell>{item.unit}</TableCell>
                     <TableCell className="text-right">
+                      {/*
                       {editingItemId === item.id ? (
                         <Input
                           type="number"
@@ -954,13 +823,14 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                           className="price-input"
                         />
                       ) : (
+                      */}
                         `${quotation.currency} ${
                           // 如果有定价信息，显示包含利润的价格
                           (pricingInfo?.profitMargin != null)
                             ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
                             : item.unitPrice.toFixed(2)
                         }`
-                      )}
+                      {/* )} */}
                     </TableCell>
                     <TableCell className="text-right">
                       {quotation.currency} {
@@ -971,26 +841,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                       }
                     </TableCell>
                     <TableCell>{item.notes || 'N/A'}</TableCell>
-                    <TableCell className="text-right">
-                      {editingItemId === item.id ? (
-                        <div className="edit-actions">
-                          <Button size="sm" onClick={savePriceEdit}>
-                            <Save className="h-4 w-4" />
-                          </Button>
-                          <Button size="sm" variant="outline" onClick={cancelEdit}>
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      ) : (
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          onClick={() => startEditingPrice(item.id, item.unitPrice)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </TableCell>
                   </TableRow>
                 ))}
                 <TableRow className="font-semibold bg-muted/50">
