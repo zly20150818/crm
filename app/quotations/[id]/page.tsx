@@ -803,7 +803,6 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                   <TableHead className="text-right">单价</TableHead>
                   <TableHead className="text-right">小计</TableHead>
                   <TableHead>备注</TableHead>
-                  <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -844,7 +843,7 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                   </TableRow>
                 ))}
                 <TableRow className="font-semibold bg-muted/50">
-                  <TableCell colSpan={6} className="text-right">总计</TableCell>
+                  <TableCell colSpan={5} className="text-right">总计</TableCell>
                   <TableCell className="text-right">
                     {quotation.currency} {
                       // 如果有定价信息，显示包含利润的总价格
