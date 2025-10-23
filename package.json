@@ -89,6 +89,7 @@
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22",
     "@types/pg": "^8.11.10",
     "@types/react": "^19",
