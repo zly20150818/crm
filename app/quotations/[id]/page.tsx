@@ -824,12 +824,12 @@ export default function QuotationDetailPage({ params }: { params: Promise<{ id: 
                         />
                       ) : (
                       */}
-                        `${quotation.currency} ${
+                        {quotation.currency} {
                           // 如果有定价信息，显示包含利润的价格
                           (pricingInfo?.profitMargin != null)
                             ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
                             : item.unitPrice.toFixed(2)
-                        }`
+                        }
                       {/* )} */}
                     </TableCell>
                     <TableCell className="text-right">
