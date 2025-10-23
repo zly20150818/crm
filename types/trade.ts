@@ -1,5 +1,11 @@
 // 定义外贸相关的类型和接口
 
+// 成本价类型枚举
+export enum CostPriceType {
+  INCLUDE_TAX = 'INCLUDE_TAX',    // 含税价
+  EXCLUDE_TAX = 'EXCLUDE_TAX'     // 不含税价
+}
+
 // 贸易条件枚举
 export enum TradeTerms {
   FOB = 'FOB',  // Free On Board - 装运港船上交货
@@ -132,6 +138,8 @@ export interface Product {
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
+  costPrice: number;      // 成本价
+  costPriceType: CostPriceType; // 成本价类型（含税/不含税）
 }
 
 // 订单项目接口

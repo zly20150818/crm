@@ -2,6 +2,7 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { serializeArray, normalizeProductArrayFields } from '@/lib/array-fields';
+import { CostPriceType } from '@/types/trade';
 
 // 获取产品列表
 export async function GET(request: NextRequest) {
@@ -71,6 +72,7 @@ export async function GET(request: NextRequest) {
       description_en: product.description_en || '',
       description: product.description || '',
       costPrice: (product as any).costPrice,
+      costPriceType: (product as any).costPriceType || CostPriceType.EXCLUDE_TAX,
       minInvestment: (product as any).costPrice, // 假设最低投资是单价
       riskLevel: '中', // 从PostgreSQL数据中没有这个字段，暂时设为默认值
       status: product.isActive ? '活跃' : '不活跃',
@@ -115,6 +117,7 @@ export async function POST(request: NextRequest) {
       description, 
       unitPrice, 
       costPrice,
+      costPriceType,
       unit, 
       categoryId, 
       isActive, 
@@ -142,6 +145,7 @@ export async function POST(request: NextRequest) {
         description_en: description_en || '',
         description: description || '',
         costPrice: costPrice || unitPrice || 0,
+        costPriceType: costPriceType || CostPriceType.EXCLUDE_TAX,
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),
@@ -165,6 +169,7 @@ export async function POST(request: NextRequest) {
       description_en: newProduct.description_en || '',
       description: newProduct.description || '',
       costPrice: (newProduct as any).costPrice,
+      costPriceType: (newProduct as any).costPriceType || CostPriceType.EXCLUDE_TAX,
       minInvestment: (newProduct as any).costPrice,
       riskLevel: '中',
       status: newProduct.isActive ? '活跃' : '不活跃',

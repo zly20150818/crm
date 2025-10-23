@@ -19,6 +19,7 @@ import {
 import { MainLayout } from "@/components/layout/main-layout";
 import { ArrowLeft, Save, Upload, Image as ImageIcon } from "lucide-react";
 import { CurrencyConverter } from "@/components/product/currency-converter";
+import { CostPriceType } from "@/types/trade";
 
 export default function CreateProductPage() {
   const router = useRouter();
@@ -36,6 +37,7 @@ export default function CreateProductPage() {
     description_en: "",
     description: "",
     unitPrice: "", // CNY成本价
+    costPriceType: CostPriceType.EXCLUDE_TAX, // 新增：成本价类型
     unit: "PCS",
     isActive: "true",
     weight: "",        // 新增：重量
@@ -158,6 +160,7 @@ export default function CreateProductPage() {
           description_en: formData.description_en,
           description: formData.description,
           unitPrice: parseFloat(formData.unitPrice) || 0, // 成本价始终以CNY存储
+          costPriceType: formData.costPriceType,
           unit: formData.unit,
           isActive: formData.isActive === "true",
           categoryId: formData.categoryId || undefined,
@@ -352,7 +355,7 @@ export default function CreateProductPage() {
                   </div>
                 </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="price">成本价 (CNY)</Label>
                     <Input
@@ -388,6 +391,21 @@ export default function CreateProductPage() {
                       }}
                       placeholder="输入成本价"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="costPriceType">价格类型</Label>
+                    <Select 
+                      value={formData.costPriceType} 
+                      onValueChange={(value) => handleInputChange('costPriceType', value)}
+                    >
+                      <SelectTrigger id="costPriceType">
+                        <SelectValue placeholder="选择价格类型" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={CostPriceType.INCLUDE_TAX}>含税价</SelectItem>
+                        <SelectItem value={CostPriceType.EXCLUDE_TAX}>不含税价</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="currency">货币</Label>

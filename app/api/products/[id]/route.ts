@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { serializeArray, normalizeProductArrayFields } from '@/lib/array-fields';
+import { CostPriceType } from '@/types/trade';
 
 const prisma = new PrismaClient();
 
@@ -35,6 +36,7 @@ export async function GET(
       description_en: product.description_en || '',
       description: product.description || '',
       price: (product as any).costPrice,
+      costPriceType: (product as any).costPriceType || CostPriceType.EXCLUDE_TAX,
       unit: product.unit,
       sku: product.sku,
       ...normalizeProductArrayFields(product),
@@ -75,6 +77,7 @@ export async function PUT(
       description_en, 
       description, 
       unitPrice, 
+      costPriceType,
       unit, 
       categoryId, 
       isActive, 
@@ -109,6 +112,7 @@ export async function PUT(
         description_en: description_en || '',
         description: description || '',
         ...(unitPrice !== undefined && { costPrice: unitPrice || 0 }),
+        costPriceType: costPriceType || CostPriceType.EXCLUDE_TAX,
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),
@@ -134,6 +138,7 @@ export async function PUT(
       description_en: updatedProduct.description_en || '',
       description: updatedProduct.description || '',
       price: (updatedProduct as any).costPrice, // 成本价始终以CNY存储
+      costPriceType: (updatedProduct as any).costPriceType || CostPriceType.EXCLUDE_TAX,
       unit: updatedProduct.unit,
       sku: updatedProduct.sku,
       ...normalizeProductArrayFields(updatedProduct),

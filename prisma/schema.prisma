@@ -100,6 +100,7 @@ model Product {
   hsCode         String?
   specifications String?
   costPrice      Float            @default(0.0)
+  costPriceType  CostPriceType    @default(EXCLUDE_TAX) // 新增：标识成本价是否含税
   orderItems     OrderItem[]
   category       ProductCategory? @relation(fields: [categoryId], references: [id])
   quotationItems QuotationItem[]
@@ -678,6 +679,11 @@ enum ContainerType {
   FCL_40FT
   FCL_40FT_HC
   AIR_CARGO
+}
+
+enum CostPriceType {
+  INCLUDE_TAX    // 含税价
+  EXCLUDE_TAX    // 不含税价
 }
 
 // 利润率配置模型

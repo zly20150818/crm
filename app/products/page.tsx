@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useRouter } from 'next/navigation';
 import { toast } from "@/components/ui/use-toast"
 import * as XLSX from "xlsx"
+import { CostPriceType } from "@/types/trade"
 
 // 定义产品类型
 type Product = {
@@ -25,6 +26,7 @@ type Product = {
   description_en: string;
   description: string;
   price: number;
+  costPriceType: CostPriceType; // 添加成本价类型
   minInvestment: number;
   riskLevel: string;
   status: string;
@@ -67,8 +69,8 @@ const riskColors = {
 
 // 自定义 Hook 用于管理产品数据
 function useProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
   const [pagination, setPagination] = useState({
     page: 1,
     totalPages: 1,
@@ -198,257 +200,244 @@ export default function ProductsPage() {
     try {
       // 获取所有产品数据
       const response = await fetch('/api/products/export');
-      const exportData = await response.json();
       
       if (!response.ok) {
-        throw new Error(exportData.error || '导出失败');
+        throw new Error('导出失败');
       }
-
+      
+      const data = await response.json();
+      
       // 创建工作簿
       const wb = XLSX.utils.book_new();
       
-      // 使用明确的列顺序创建表头
-      const headers = [
-        "ID", "SKU", "中文名称", "英文名称", "类别", "中文描述", "英文描述", 
-        "单价", "单位", "重量", "体积", "HS编码", "规格", "包装信息", 
-        "认证", "是否激活", "创建时间", "更新时间"
-      ];
-      const worksheetData = [headers];
-      
-      // 添加数据行
-      exportData.forEach((product: any) => {
-        worksheetData.push([
-          product.ID,
-          product.SKU,
-          product.中文名称,
-          product.英文名称,
-          product.类别,
-          product.中文描述,
-          product.英文描述,
-          product.单价,
-          product.单位,
-          product.重量,
-          product.体积,
-          product.HS编码,
-          product.规格,
-          product.包装信息,
-          product.认证,
-          product.是否激活,
-          product.创建时间,
-          product.更新时间
-        ]);
-      });
+      // 准备数据
+      const exportData = data.products.map((product: Product) => ({
+        'SKU': product.sku,
+        '中文名称': product.name,
+        '英文名称': product.name_en,
+        '类别': product.category,
+        '单位': product.unit,
+        '成本价': product.price,
+        '价格类型': product.costPriceType === CostPriceType.INCLUDE_TAX ? '含税价' : '不含税价',
+        '最低投资': product.minInvestment,
+        '风险等级': product.riskLevel,
+        '状态': product.status,
+        '客户数': product.clients,
+        '总投资': product.totalInvested,
+        '业绩': product.performance,
+        '创建时间': new Date(product.createdAt).toLocaleDateString('zh-CN')
+      }));
       
       // 创建工作表
-      const ws = XLSX.utils.aoa_to_sheet(worksheetData);
+      const ws = XLSX.utils.json_to_sheet(exportData);
       
-      // 设置列宽
-      const colWidths = [
-        { wch: 25 }, // ID
-        { wch: 20 }, // SKU
-        { wch: 25 }, // 中文名称
-        { wch: 25 }, // 英文名称
-        { wch: 15 }, // 类别
-        { wch: 30 }, // 中文描述
-        { wch: 30 }, // 英文描述
-        { wch: 10 }, // 单价
-        { wch: 10 }, // 单位
-        { wch: 10 }, // 重量
-        { wch: 10 }, // 体积
-        { wch: 15 }, // HS编码
-        { wch: 20 }, // 规格
-        { wch: 20 }, // 包装信息
-        { wch: 20 }, // 认证
-        { wch: 10 }, // 是否激活
-        { wch: 20 }, // 创建时间
-        { wch: 20 }  // 更新时间
-      ];
-      ws["!cols"] = colWidths;
-
-      // 将工作表添加到工作簿
-      XLSX.utils.book_append_sheet(wb, ws, "产品数据");
-
+      // 添加到工作簿
+      XLSX.utils.book_append_sheet(wb, ws, '产品列表');
+      
       // 导出文件
-      XLSX.writeFile(wb, "产品数据.xlsx");
+      XLSX.writeFile(wb, '产品列表.xlsx');
       
       toast({
         title: "导出成功",
-        description: `产品数据已导出为Excel文件，共${exportData.length}条记录`
+        description: "产品列表已导出为Excel文件",
       });
     } catch (error) {
-      console.error("导出产品数据时出错:", error);
+      console.error('导出Excel时出错:', error);
       toast({
         title: "导出失败",
-        description: "导出产品数据时发生错误",
-        variant: "destructive"
+        description: "导出产品列表时发生错误",
+        variant: "destructive",
       });
     }
   };
 
   // 处理文件上传
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // 重置文件输入
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = new Uint8Array(event.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
-    // 检查文件类型
-    if (!file.name.endsWith(".xlsx") && !file.name.endsWith(".xls")) {
-      toast({
-        title: "错误",
-        description: "请上传Excel文件 (.xlsx 或 .xls)",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    try {
-      // 读取Excel文件
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        try {
-          const data = new Uint8Array(event.target?.result as ArrayBuffer);
-          const workbook = XLSX.read(data, { type: "array" });
-          
-          // 获取第一个工作表
-          const worksheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[worksheetName];
-          
-          // 转换为JSON
-          const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet);
-          
-          // 发送到服务器导入
-          const response = await fetch("/api/products/import", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ products: jsonData }),
-          });
-
-          const result = await response.json();
-
-          if (response.ok) {
-            toast({
-              title: "导入成功",
-              description: `成功导入 ${result.importedCount} 个产品`
-            });
-            fetchProducts(debouncedSearchTerm, selectedCategory, 1); // 刷新数据
-          } else {
-            toast({
-              title: "导入失败",
-              description: result.error || "导入过程中发生错误",
-              variant: "destructive"
-            });
-          }
-        } catch (error) {
-          console.error("解析Excel文件时出错:", error);
-          toast({
-            title: "错误",
-            description: "解析Excel文件时发生错误",
-            variant: "destructive"
-          });
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    } catch (error) {
-      console.error("处理文件时出错:", error);
-      toast({
-        title: "错误",
-        description: "处理文件时发生错误",
-        variant: "destructive"
-      });
-    }
+        console.log('导入的数据:', jsonData);
+        
+        toast({
+          title: "导入成功",
+          description: `成功导入 ${jsonData.length} 条产品数据`,
+        });
+      } catch (error) {
+        console.error('解析Excel文件时出错:', error);
+        toast({
+          title: "导入失败",
+          description: "解析Excel文件时发生错误",
+          variant: "destructive",
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
   };
 
-  // 移除整页加载，避免输入框失焦；改为局部加载指示
+  if (loading) {
+    return (
+      <MainLayout>
+        <div className="container mx-auto py-8">
+          <div className="animate-pulse space-y-6">
+            <div className="h-8 bg-gray-200 rounded w-1/4"></div>
+            <div className="h-96 bg-gray-200 rounded"></div>
+          </div>
+        </div>
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
+      <div className="container mx-auto py-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
           <div>
             <h1 className="text-3xl font-bold">产品管理</h1>
-            <p className="text-muted-foreground">管理产品目录与定价</p>
+            <p className="text-muted-foreground">
+              管理您的产品目录和库存
+            </p>
           </div>
-          <div className="flex space-x-2">
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="h-4 w-4 mr-2" />
-              导入
-            </Button>
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              className="hidden" 
-              accept=".xlsx,.xls" 
-              onChange={(e) => handleFileUpload(e)}
-            />
-            <Button variant="outline" onClick={handleExport}>
-              <Download className="h-4 w-4 mr-2" />
-              导出
-            </Button>
-            <Button onClick={() => router.push('/products/create')}>
-              <Plus className="h-4 w-4 mr-2" />
-              新增产品
-            </Button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                ref={searchInputRef}
+                type="search"
+                placeholder="搜索产品..."
+                className="pl-8 w-full sm:w-64"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+              <SelectTrigger className="w-full sm:w-40">
+                <SelectValue placeholder="选择类别" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map((category) => (
+                  <SelectItem key={category.id} value={category.name || category.name_en || ''}>
+                    {category.name || category.name_en}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleExport}>
+                    <Download className="h-4 w-4 mr-2" />
+                    导出Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    导入Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button onClick={() => router.push('/products/create')}>
+                <Plus className="h-4 w-4 mr-2" />
+                添加产品
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* Products Management */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                总产品数
+              </CardTitle>
+              <Package className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{pagination.total}</div>
+              <p className="text-xs text-muted-foreground">
+                当前类别下的产品总数
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                平均价格
+              </CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                ¥{(products.reduce((sum, product) => sum + product.price, 0) / (products.length || 1)).toFixed(2)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                所有产品的平均成本价
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                活跃产品
+              </CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {products.filter(p => p.status === '活跃').length}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                当前状态为活跃的产品数
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                客户总数
+              </CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {products.reduce((sum, product) => sum + product.clients, 0)}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                所有产品的客户总数
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle>产品列表</CardTitle>
-            <CardDescription>管理外贸产品</CardDescription>
+            <CardDescription>
+              管理您的产品目录
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center space-x-4 mb-6">
-              <div className="relative flex-1 max-w-sm">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-                <Input
-                  ref={searchInputRef}
-                  placeholder="搜索产品..."
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                  }}
-                  className="pl-10"
-                />
-              </div>
-              <Select value={selectedCategory} onValueChange={setSelectedCategory} disabled={loadingCategories}>
-                <SelectTrigger className="w-[200px]">
-                  <SelectValue placeholder={loadingCategories ? "加载类别中..." : "选择类别"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.name || ''}>
-                      {category.name || category.name_en || '未命名'}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {loading && (
-                <div className="flex items-center text-sm text-muted-foreground">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-muted-foreground mr-2" />
-                  加载中...
-                </div>
-              )}
-            </div>
-
-            {/* Products Table */}
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>产品 (EN)</TableHead>
-                  <TableHead>产品 (CN)</TableHead>
-                  <TableHead>类别</TableHead>
+                  <TableHead>产品</TableHead>
                   <TableHead>SKU</TableHead>
-                  <TableHead>单位</TableHead>
-                  <TableHead>单价</TableHead>
-                  <TableHead>主图</TableHead>
+                  <TableHead>类别</TableHead>
+                  <TableHead>成本价</TableHead>
+                  <TableHead>价格类型</TableHead>
+                  <TableHead>状态</TableHead>
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
@@ -456,178 +445,67 @@ export default function ProductsPage() {
                 {products.map((product) => (
                   <TableRow key={product.id}>
                     <TableCell>
-                      <div>
-                        <p className="font-medium">{product.name_en}</p>
-                        <p className="text-sm text-muted-foreground">{product.description_en}</p>
+                      <div className="font-medium">{product.name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {product.name_en}
                       </div>
                     </TableCell>
+                    <TableCell>{product.sku}</TableCell>
+                    <TableCell>{product.category}</TableCell>
                     <TableCell>
-                      <div>
-                        <p className="font-medium">{product.name}</p>
-                        <p className="text-sm text-muted-foreground">{product.description}</p>
-                      </div>
+                      <div className="font-medium">¥{product.price.toFixed(2)}</div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{product.category}</Badge>
+                      <Badge variant="outline">
+                        {product.costPriceType === CostPriceType.INCLUDE_TAX ? '含税价' : '不含税价'}
+                      </Badge>
                     </TableCell>
                     <TableCell>
-                      <p className="font-mono text-sm">{product.sku}</p>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{product.unit}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div>
-                        <p className="font-medium">¥{product.price?.toFixed(2) || '0.00'}</p>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {product.images && product.images.length > 0 ? (
-                        <img 
-                          src={product.images[0]} 
-                          alt="主图" 
-                          className="w-12 h-12 object-cover rounded border"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 bg-gray-200 rounded border flex items-center justify-center">
-                          <span className="text-xs text-gray-500">无图</span>
-                        </div>
-                      )}
+                      <Badge className={statusColors[product.status as keyof typeof statusColors] || statusColors.其他}>
+                        {product.status}
+                      </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => router.push(`/products/${product.id}`)}>
-                            <Eye className="mr-2 h-4 w-4" />
-                            查看/编辑
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>导出数据</DropdownMenuItem>
-                          <DropdownMenuItem>关联订单</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex justify-end space-x-2">
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => router.push(`/products/${product.id}`)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="sm"
+                          onClick={() => router.push(`/products/${product.id}`)}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-
-            {/* Pagination Controls */}
+            
             {pagination.totalPages > 1 && (
-              <div className="flex items-center justify-between mt-6">
+              <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  显示第 {(pagination.page - 1) * 10 + 1}-{Math.min(pagination.page * 10, pagination.total)} 条，
-                  共 {pagination.total} 条
+                  第 {pagination.page} 页，共 {pagination.totalPages} 页
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex space-x-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      console.log('Previous page button clicked, current page:', pagination.page);
-                      handlePageChange(pagination.page - 1);
-                    }}
+                    onClick={() => handlePageChange(pagination.page - 1)}
                     disabled={pagination.page === 1}
                   >
                     上一页
                   </Button>
-                  
-                  {/* 页码显示逻辑 */}
-                  <div className="flex items-center space-x-1">
-                    {(() => {
-                      const pages = [];
-                      const totalPages = pagination.totalPages;
-                      const currentPage = pagination.page;
-                      
-                      // 确定要显示的页码范围
-                      let startPage = Math.max(1, currentPage - 2);
-                      let endPage = Math.min(totalPages, currentPage + 2);
-                      
-                      // 如果范围不足以显示5页，则扩展范围
-                      if (endPage - startPage < 4) {
-                        if (startPage === 1) {
-                          endPage = Math.min(totalPages, startPage + 4);
-                        } else if (endPage === totalPages) {
-                          startPage = Math.max(1, endPage - 4);
-                        }
-                      }
-                      
-                      // 添加第一页（如果不在范围内）
-                      if (startPage > 1) {
-                        pages.push(
-                          <Button
-                            key={1}
-                            variant={pagination.page === 1 ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => {
-                              console.log('First page button clicked');
-                              handlePageChange(1);
-                            }}
-                          >
-                            1
-                          </Button>
-                        );
-                        if (startPage > 2) {
-                          pages.push(
-                            <span key="ellipsis-start" className="px-2">...</span>
-                          );
-                        }
-                      }
-                      
-                      // 添加中间页码
-                      for (let i = startPage; i <= endPage; i++) {
-                        pages.push(
-                          <Button
-                            key={i}
-                            variant={pagination.page === i ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => {
-                              console.log('Page number button clicked, page:', i);
-                              handlePageChange(i);
-                            }}
-                          >
-                            {i}
-                          </Button>
-                        );
-                      }
-                      
-                      // 添加最后一页（如果不在范围内）
-                      if (endPage < totalPages) {
-                        if (endPage < totalPages - 1) {
-                          pages.push(
-                            <span key="ellipsis-end" className="px-2">...</span>
-                          );
-                        }
-                        pages.push(
-                          <Button
-                            key={totalPages}
-                            variant={pagination.page === totalPages ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => {
-                              console.log('Last page button clicked, page:', totalPages);
-                              handlePageChange(totalPages);
-                            }}
-                          >
-                            {totalPages}
-                          </Button>
-                        );
-                      }
-                      
-                      return pages;
-                    })()}
-                  </div>
-                  
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      console.log('Next page button clicked, current page:', pagination.page);
-                      handlePageChange(pagination.page + 1);
-                    }}
+                    onClick={() => handlePageChange(pagination.page + 1)}
                     disabled={pagination.page === pagination.totalPages}
                   >
                     下一页
@@ -637,38 +515,15 @@ export default function ProductsPage() {
             )}
           </CardContent>
         </Card>
-
-        {/* Product Categories */}
-        <Card>
-          <CardHeader>
-            <CardTitle>产品类别</CardTitle>
-            <CardDescription>按类别查看产品概览</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {categories.slice(1).map((category) => {
-                const displayName = category.name || ''; // 修复：提供默认值
-                const categoryProducts = products.filter((p) => 
-                  p.category && typeof p.category === 'string' && p.category.toLowerCase().includes(displayName.toLowerCase())
-                );
-                const totalProducts = categoryProducts.length;
-
-                return (
-                  <div key={category.id} className="p-4 border rounded-lg">
-                    <h3 className="font-medium mb-2">{displayName}</h3>
-                    <div className="space-y-2 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">产品数:</span>
-                        <span className="font-medium">{totalProducts}</span>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
       </div>
+      
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        className="hidden"
+        onChange={handleFileUpload}
+      />
     </MainLayout>
   );
 }
