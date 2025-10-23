@@ -242,40 +242,11 @@ export default function QuotationCreatePage() {
         const profitRateConfig = profitRates.find(rate => rate.tradeTerms === tradeTerms);
         const profitRate = profitRateConfig ? profitRateConfig.rate : 15; // 默认15%
         
-        // ✅ 所有产品参与费用分摊计算（包括锁定产品）
-        const totalQuantity = prevItems.reduce((sum, i) => sum + i.quantity, 0);
-        
-        // 成本基数：从产品成本开始
+        // 成本基数：仅产品成本（不包含分摊费用）
         let costBase = item.unitCost;
         
-        if (totalQuantity > 0) {
-          // FOB, CIF, DDP 需要分摊国内段费用
-          if (['FOB', 'CIF', 'DDP'].includes(tradeTerms)) {
-            const domesticCosts = currentCosts.domesticFreight + currentCosts.warehousingFee + currentCosts.loadingFee + 
-                                  currentCosts.customsClearanceFee + currentCosts.inspectionFee + currentCosts.thcOrigin + currentCosts.documentFee;
-            const domesticCostPerUnit = domesticCosts / totalQuantity; // ✅ 所有产品均摊
-            costBase += domesticCostPerUnit;
-          }
-          
-          // CIF, DDP 需要分摊国际段费用
-          if (['CIF', 'DDP'].includes(tradeTerms)) {
-            const shippingCostPerUnit = currentCosts.internationalFreight / totalQuantity; // ✅
-            const insurancePerUnit = currentCosts.insurance / totalQuantity; // ✅
-            const fuelSurchargePerUnit = currentCosts.fuelSurcharge / totalQuantity; // ✅
-            costBase += shippingCostPerUnit + insurancePerUnit + fuelSurchargePerUnit;
-          }
-          
-          // DDP 需要分摊目的地费用（包括关税）
-          if (tradeTerms === 'DDP') {
-            const destinationCosts = currentCosts.customsDuty + currentCosts.importVAT + currentCosts.thcDestination + 
-                                     currentCosts.importClearanceFee + currentCosts.deliveryFee;
-            const destinationCostPerUnit = destinationCosts / totalQuantity; // ✅
-            costBase += destinationCostPerUnit;
-          }
-        }
-        
         // 根据成本基数和利润率计算单价
-        // 公式：单价 = 成本基数 × (1 + 利润率)
+        // 公式：单价 = 产品成本 × (1 + 利润率)
         const calculatedUnitPrice = costBase * (1 + profitRate / 100);
         // ✅ 四舍五入到2位小数
         const unitPrice = Math.round(calculatedUnitPrice * 100) / 100;
@@ -284,12 +255,13 @@ export default function QuotationCreatePage() {
         const calculatedTotalPrice = unitPrice * item.quantity;
         const totalPrice = Math.round(calculatedTotalPrice * 100) / 100;
         
+        // 构建返回的对象，确保没有重复属性
         return {
           ...item,
-          profitRate, // 更新利润率
-          unitPrice,
-          totalPrice,
-          isPriceLocked: false, // 重新计算后解除锁定
+          profitRate,     // 更新利润率
+          unitPrice,      // 更新单价
+          totalPrice,     // 更新总价
+          isPriceLocked: false  // 重新计算后解除锁定
         };
       })
     );
@@ -936,60 +908,78 @@ export default function QuotationCreatePage() {
 
   // ✅ 新增：计算利润详情
   const calculateProfitDetails = () => {
-    // 1. 计算总成本（产品成本 + 费用）
+    // 1. 计算产品成本总价
     const productCostTotal = quotationItems.reduce((sum, item) => {
       return sum + (item.unitCost * item.quantity);
     }, 0);
     
-    const totalCost = productCostTotal + totalCosts;
+    // 2. 计算国内段费用（FOB费用）
+    const domesticCosts = costs.domesticFreight + costs.warehousingFee + costs.loadingFee + 
+                          costs.customsClearanceFee + costs.inspectionFee + costs.thcOrigin + costs.documentFee;
     
-    // 2. 计算总销售额（产品销售总价）
+    // 3. 总成本 = 产品成本总价 + 国内段费用
+    const totalCost = productCostTotal + domesticCosts;
+    
+    // 4. 计算总销售额（产品销售总价）
     // 使用自定义价格（如果存在）进行总收入计算
     const totalRevenue = quotationItems.reduce((sum, item) => {
       const effectiveUnitPrice = (item.customPrice !== undefined && item.customPrice !== null) ? item.customPrice : item.unitPrice;
       return sum + (effectiveUnitPrice * item.quantity);
     }, 0);
     
-    // 3. 计算总利润
+    // 5. 计算总利润
     const totalProfit = totalRevenue - totalCost;
     
-    // 4. 计算整体利润率
+    // 6. 计算整体利润率
     const overallProfitRate = totalCost > 0 ? (totalProfit / totalCost) * 100 : 0;
     
-    // 5. 计算每个产品的利润明细
-    const totalQuantity = quotationItems.reduce((sum, i) => sum + i.quantity, 0);
-    const costPerUnit = totalQuantity > 0 ? totalCosts / totalQuantity : 0;
+    // 7. 计算每个产品的利润明细
+    // 按照每个产品的成本总价占比来分摊费用
+    const totalProductCost = quotationItems.reduce((sum, item) => sum + (item.unitCost * item.quantity), 0);
     
     const itemProfits = quotationItems.map(item => {
       // 使用自定义价格（如果存在）进行利润计算
       const effectiveUnitPrice = (item.customPrice !== undefined && item.customPrice !== null) ? item.customPrice : item.unitPrice;
-      const itemCost = item.unitCost + costPerUnit;
-      const itemProfit = effectiveUnitPrice - itemCost;
-      const itemProfitRate = itemCost > 0 ? (itemProfit / itemCost) * 100 : 0;
+      
+      // 按成本占比分摊费用
+      // 产品总成本 = (产品成本价) × 数量 + (总费用 × 该产品成本占比)
+      const itemProductCost = item.unitCost * item.quantity;
+      const costAllocationRatio = totalProductCost > 0 ? itemProductCost / totalProductCost : 0;
+      const itemAllocatedCost = domesticCosts * costAllocationRatio;
+      const itemTotalCost = itemProductCost + itemAllocatedCost;
+      const itemTotalRevenue = effectiveUnitPrice * item.quantity;
+      const itemTotalProfit = itemTotalRevenue - itemTotalCost;
+      const itemProfitRate = itemTotalCost > 0 ? (itemTotalProfit / itemTotalCost) * 100 : 0;
+      
+      // 计算基于默认利润率的预期价格（包含分摊费用和利润）
+      const expectedProfitRate = profitRates.find(rate => rate.tradeTerms === quotationInfo.tradeTerms)?.rate || 15;
+      const itemCostPerUnit = itemTotalCost / item.quantity;
+      const expectedUnitPrice = itemCostPerUnit * (1 + expectedProfitRate / 100);
       
       return {
         productName: item.productName,
         quantity: item.quantity,
         unitCost: item.unitCost,
-        allocatedCost: costPerUnit,
-        totalCost: itemCost,
+        allocatedCost: itemAllocatedCost / item.quantity, // 每个产品分摊的费用
+        totalCost: itemTotalCost,
         unitPrice: item.unitPrice, // 保持显示原始销售单价
         effectiveUnitPrice: effectiveUnitPrice, // 添加有效单价用于利润计算
-        unitProfit: itemProfit,
+        expectedUnitPrice: expectedUnitPrice, // 基于默认利润率的预期单价
+        unitProfit: itemTotalProfit / item.quantity,
         profitRate: itemProfitRate,
-        totalProfit: itemProfit * item.quantity,
+        totalProfit: itemTotalProfit,
         isLocked: item.isPriceLocked || false,
         isCustom: (item.customPrice !== undefined && item.customPrice !== null), // 标记是否为自定义价格
       };
     });
     
-    // 6. 获取期望利润率
+    // 8. 获取期望利润率
     const profitRateConfig = profitRates.find(rate => rate.tradeTerms === quotationInfo.tradeTerms);
     const expectedProfitRate = profitRateConfig ? profitRateConfig.rate : 15;
     
     return {
       productCostTotal,
-      totalCosts,
+      totalCosts: domesticCosts, // 只计算国内段费用
       totalCost,
       totalRevenue,
       totalProfit,
@@ -999,7 +989,7 @@ export default function QuotationCreatePage() {
       // 风险标识
       isLoss: totalProfit < 0,
       isBelowExpected: overallProfitRate < expectedProfitRate,
-      hasLockedLossItems: itemProfits.some(item => item.isLocked && item.unitProfit < 0),
+      hasLockedLossItems: itemProfits.some(item => item.isLocked && item.totalProfit < 0),
     };
   };
 
@@ -2248,7 +2238,7 @@ export default function QuotationCreatePage() {
       
       {/* ✅ 利润详情确认对话框 */}
       <Dialog open={showProfitDialog} onOpenChange={setShowProfitDialog}>
-        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-6xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>利润详情确认</DialogTitle>
             <DialogDescription>
@@ -2285,6 +2275,19 @@ export default function QuotationCreatePage() {
                 </div>
               </div>
               
+              {/* 利润率计算说明 */}
+              <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                <h4 className="font-semibold text-blue-800 mb-2">💡 利润率计算说明</h4>
+                <ul className="list-disc list-inside space-y-1 text-blue-700 text-sm">
+                  <li>利润率 = (销售收入 - 总成本) / 总成本 × 100%</li>
+                  <li>总成本 = 产品成本总价 + FOB国内费用</li>
+                  <li>每个产品分摊的费用 = FOB国内费用 × (该产品成本总价 / 所有产品成本总价)</li>
+                  <li>销售单价 = (产品成本 + 每个产品分摊的费用) × (1 + 利润率)</li>
+                  <li>使用自定义价格时，销售收入以自定义价格为准，利润会相应增加</li>
+                  <li>预期单价基于默认利润率计算，包含分摊费用和利润</li>
+                </ul>
+              </div>
+              
               {/* 风险警告 */}
               {(profitDetails.isLoss || profitDetails.isBelowExpected || profitDetails.hasLockedLossItems) && (
                 <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
@@ -2299,6 +2302,7 @@ export default function QuotationCreatePage() {
                     {profitDetails.hasLockedLossItems && (
                       <li>存在已锁定价格的产品处于亏损状态</li>
                     )}
+                    <li className="text-xs mt-2">💡 提示：使用自定义价格且高于预期单价时，利润率应高于默认值</li>
                   </ul>
                 </div>
               )}
@@ -2315,6 +2319,7 @@ export default function QuotationCreatePage() {
                       <TableHead className="text-right">分摊费用</TableHead>
                       <TableHead className="text-right">总成本</TableHead>
                       <TableHead className="text-right">销售单价</TableHead>
+                      <TableHead className="text-right">预期单价</TableHead>
                       <TableHead className="text-right">单位利润</TableHead>
                       <TableHead className="text-right">利润率</TableHead>
                       <TableHead className="text-right">总利润</TableHead>
@@ -2328,8 +2333,9 @@ export default function QuotationCreatePage() {
                         <TableCell className="text-right">{item.quantity}</TableCell>
                         <TableCell className="text-right">¥{item.unitCost.toFixed(2)}</TableCell>
                         <TableCell className="text-right">¥{item.allocatedCost.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">¥{item.totalCost.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">¥{item.effectiveUnitPrice.toFixed(2)}{item.isCustom && <span className="text-blue-600 text-xs font-semibold ml-1">(自)</span>}</TableCell>
+                        <TableCell className="text-right">¥{(item.totalCost / item.quantity).toFixed(2)}</TableCell>
+                        <TableCell className="text-right">¥{item.unitPrice.toFixed(2)}{item.isCustom && <span className="text-blue-600 text-xs font-semibold ml-1">(自)</span>}</TableCell>
+                        <TableCell className="text-right">¥{item.expectedUnitPrice.toFixed(2)}</TableCell>
                         <TableCell className={`text-right ${item.unitProfit < 0 ? 'text-red-600' : 'text-green-600'}`}>
                           ¥{item.unitProfit.toFixed(2)}
                         </TableCell>
