@@ -707,7 +707,7 @@ export default function QuotationCreatePage() {
       return; // 无效输入，不处理
     }
     
-    // 存储字符串值，并尝试实时计算总价
+    // 存储解析后的数字值，并尝试实时计算总价
     setQuotationItems(prevItems => 
       prevItems.map((item, i) => {
         if (i === index) {
@@ -722,7 +722,7 @@ export default function QuotationCreatePage() {
           
           return {
             ...item,
-            customPrice: value,
+            customPrice: !isNaN(parsedValue) ? parsedValue : undefined, // 存储解析后的数字值而不是字符串
             totalPrice,
           };
         }
@@ -1751,6 +1751,12 @@ export default function QuotationCreatePage() {
                                 placeholder="输入自定义价格"
                                 className="w-28 border-blue-500"
                               />
+                              {/* 调试信息 - 仅在开发环境中显示 */}
+                              {process.env.NODE_ENV === 'development' && item.customPrice !== undefined && item.customPrice !== null && (
+                                <div className="text-xs text-gray-500">
+                                  [{typeof item.customPrice}]{String(item.customPrice)}
+                                </div>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
