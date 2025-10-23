@@ -551,7 +551,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
                         <Input
                           id="price"
                           type="number"
-                          step="0.01"
+                          step="1"
                           min="0"
                           value={editedProduct?.price !== undefined ? editedProduct.price : ''}
                           onChange={(e) => {

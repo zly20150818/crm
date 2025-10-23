@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -86,7 +86,7 @@ model Product {
   weight         Float?
   volume         Float?
   packagingInfo  String?
-  certifications String[]
+  certifications String?          @default("[]")
   isActive       Boolean          @default(true)
   notes          String?
   createdAt      DateTime         @default(now())
@@ -96,7 +96,7 @@ model Product {
   name           String
   name_en        String
   unit           ProductUnit      @default(PCS)
-  images         String[]         @default([])
+  images         String?          @default("[]")
   hsCode         String?
   specifications String?
   costPrice      Float            @default(0.0)
@@ -124,12 +124,12 @@ model Order {
   notes              String?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
-  quotationId        String?           @unique
+  quotationId        String?
   userId             String?
   AIMessage          AIMessage[]
   documents          Document[]
   customer           Customer          @relation(fields: [customerId], references: [id])
-  quotation          Quotation?        @relation(fields: [quotationId], references: [id])
+  quotation          Quotation?        @relation("QuotationOrders", fields: [quotationId], references: [id])
   User               User?             @relation(fields: [userId], references: [id])
   orderItems         OrderItem[]
   payments           OrderPayment[]
@@ -221,7 +221,7 @@ model Quotation {
   incotermsPlace     String?
   originCountry      String?
   Document           Document[]
-  order              Order?
+  orders             Order[]                  @relation("QuotationOrders")
   bankInfo           BankInfo?                @relation(fields: [bankInfoId], references: [id])
   customer           Customer                 @relation(fields: [customerId], references: [id])
   deliveryTerm       DeliveryTerm?            @relation(fields: [deliveryTermId], references: [id])
@@ -241,6 +241,7 @@ model QuotationItem {
   productId   String
   quantity    Int       @default(1)
   unitPrice   Float
+  customPrice Float?
   totalAmount Float
   notes       String?
   createdAt   DateTime  @default(now())
@@ -269,8 +270,8 @@ model WorkflowTemplateStep {
   stepNumber        Int
   type              WorkflowStepType @default(MANUAL)
   estimatedDuration Int?
-  requiredDocuments String[]
-  dependencies      String[]
+  requiredDocuments String?         @default("[]")
+  dependencies      String?          @default("[]")
   autoTransition    Boolean          @default(false)
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
@@ -351,7 +352,7 @@ model Document {
   version             Int                @default(1)
   isCurrent           Boolean            @default(true)
   uploadedBy          String?
-  tags                String[]
+  tags                String?            @default("[]")
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
   customer            Customer?          @relation(fields: [customerId], references: [id])

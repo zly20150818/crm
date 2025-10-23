@@ -58,12 +58,33 @@ const mockUsers = [
   },
 ]
 
+// 开发模式默认工作用户
+const DEV_WORK_USER: User = {
+  id: "dev-work-user",
+  email: "work@dev.local",
+  firstName: "开发",
+  lastName: "用户",
+  company: "开发测试公司",
+  role: "Developer",
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  
+  // 检查是否开启开发模式
+  const isDevMode = process.env.NEXT_PUBLIC_DEV_MODE === "true"
 
   useEffect(() => {
-    // Check for stored user session
+    // 开发模式：自动使用工作用户登录
+    if (isDevMode) {
+      console.log("🔧 开发模式：自动使用工作用户登录")
+      setUser(DEV_WORK_USER)
+      localStorage.setItem("fincrm_user", JSON.stringify(DEV_WORK_USER))
+      return
+    }
+    
+    // 生产模式：检查存储的用户会话
     const storedUser = localStorage.getItem("fincrm_user")
     if (storedUser) {
       try {
@@ -72,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem("fincrm_user")
       }
     }
-  }, [])
+  }, [isDevMode])
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true)

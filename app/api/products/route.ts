@@ -1,6 +1,7 @@
 // app/api/products/route.ts
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { serializeArray, normalizeProductArrayFields } from '@/lib/array-fields';
 
 // 获取产品列表
 export async function GET(request: NextRequest) {
@@ -67,7 +68,6 @@ export async function GET(request: NextRequest) {
       id: product.id,
       name_en: product.name_en,
       name: product.name,
-      category: product.category?.name || product.category?.name_en || '未分类',
       description_en: product.description_en || '',
       description: product.description || '',
       costPrice: (product as any).costPrice,
@@ -77,10 +77,10 @@ export async function GET(request: NextRequest) {
       clients: 0, // 从PostgreSQL数据中没有这个字段，暂时设为0
       totalInvested: (product as any).costPrice * 10, // 临时计算
       performance: 7.5, // 从PostgreSQL数据中没有这个字段，暂时设为默认值
-      features: product.certifications || [], // 使用认证列表作为特性
+      ...normalizeProductArrayFields(product), // 处理数组字段
       unit: product.unit,
       sku: product.sku,
-      images: product.images || [], // 添加图片信息
+      category: product.category?.name || product.category?.name_en || '未分类', // 必须在最后设置，避免被normalizeProductArrayFields覆盖
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
     }));
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),
-        certifications: certifications || [],
+        certifications: serializeArray(certifications),
         weight: weight || null,
         volume: volume || null,
         hsCode: hsCode || null,
@@ -162,7 +162,6 @@ export async function POST(request: NextRequest) {
       id: newProduct.id,
       name_en: newProduct.name_en,
       name: newProduct.name,
-      category: newProduct.category?.name || '未分类',
       description_en: newProduct.description_en || '',
       description: newProduct.description || '',
       costPrice: (newProduct as any).costPrice,
@@ -172,9 +171,10 @@ export async function POST(request: NextRequest) {
       clients: 0,
       totalInvested: (newProduct as any).costPrice * 10,
       performance: 7.5,
-      features: newProduct.certifications || [],
+      ...normalizeProductArrayFields(newProduct),
       unit: newProduct.unit,
       sku: newProduct.sku,
+      category: newProduct.category?.name || '未分类', // 必须在最后设置，避免被normalizeProductArrayFields覆盖
       weight: newProduct.weight,
       volume: newProduct.volume,
       hsCode: newProduct.hsCode,

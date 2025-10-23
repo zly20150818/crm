@@ -90,13 +90,14 @@ export class QuotationService {
           },
         },
         costBreakdowns: true,
-        order: true,
+        orders: true, // 修复：使用orders（复数）而不是order（单数）
         paymentTerm: true, // 添加付款条件关联
         originPort: true, // 添加装运港关联
         destinationPort: true, // 添加目的港关联
         shippingMethod: true, // 添加运输方式关联
         deliveryTerm: true, // 添加交货条件关联
         bankInfo: true, // 添加银行信息关联
+        exporterInfo: true, // 添加出口商信息关联
       },
     });
     
@@ -151,10 +152,13 @@ export class QuotationService {
         notes: item.notes,
       })),
       costBreakdowns: quotation.costBreakdowns,
-      associatedOrder: quotation.order ? {
-        id: quotation.order.id,
-        orderNumber: quotation.order.orderNumber,
-      } : null,
+      // 修复：处理多个关联订单
+      associatedOrders: quotation.orders ? quotation.orders.map((order: any) => ({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        status: order.status,
+      })) : [],
+      exporterInfo: quotation.exporterInfo, // 添加出口商信息
     };
   }
   
@@ -165,9 +169,9 @@ export class QuotationService {
     const customers = await prisma.customer.findMany({
       where: search ? {
         OR: [
-          { name: { contains: search, mode: 'insensitive' } },
-          { company: { contains: search, mode: 'insensitive' } },
-          { company_en: { contains: search, mode: 'insensitive' } },
+          { name: { contains: search } }, // SQLite不支持mode: 'insensitive'
+          { company: { contains: search } },
+          { company_en: { contains: search } },
         ]
       } : undefined,
       select: {
@@ -192,9 +196,9 @@ export class QuotationService {
     const products = await prisma.product.findMany({
       where: search ? {
         OR: [
-          { name: { contains: search, mode: 'insensitive' } },
-          { name_en: { contains: search, mode: 'insensitive' } },
-          { sku: { contains: search, mode: 'insensitive' } },
+          { name: { contains: search } }, // SQLite不支持mode: 'insensitive'
+          { name_en: { contains: search } },
+          { sku: { contains: search } },
         ]
       } : undefined,
       select: {
@@ -462,7 +466,7 @@ export class QuotationService {
         shippingMethod: true,
         deliveryTerm: true,
         bankInfo: true,
-        order: true,
+        orders: true, // 修复：使用orders（复数）
       },
     });
     
@@ -476,7 +480,7 @@ export class QuotationService {
     // 先检查是否有相关的订单
     const quotation = await prisma.quotation.findUnique({
       where: { id },
-      include: { order: true },
+      include: { orders: true }, // 修复：使用orders（复数）
     });
     
     if (!quotation) {
@@ -484,7 +488,7 @@ export class QuotationService {
     }
     
     // 如果已有订单关联，不能删除
-    if (quotation.order) {
+    if (quotation.orders && quotation.orders.length > 0) { // 修复：检查数组长度
       throw new Error('该报价已转换为订单，无法删除');
     }
     
@@ -547,6 +551,128 @@ export class QuotationService {
       };
     } catch (error) {
       console.error('计算报价利润信息时出错:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * 复制报价
+   * @param sourceId 源报价ID
+   * @param options 复制选项
+   */
+  async duplicateQuotation(sourceId: string, options?: {
+    newCustomerId?: string;
+    includeNotes?: boolean;
+  }) {
+    try {
+      console.log('[QuotationService] 开始复制报价, sourceId:', sourceId, 'options:', options);
+      
+      // 获取源报价详情
+      const source = await this.getQuotationById(sourceId);
+      console.log('[QuotationService] 源报价数据:', {
+        id: source.id,
+        quotationNumber: source.quotationNumber,
+        customerId: source.customer?.id,
+        itemsCount: source.items?.length,
+        costBreakdownsCount: source.costBreakdowns?.length
+      });
+      
+      if (!source) {
+        throw new Error('源报价未找到');
+      }
+      
+      // 生成新的报价号
+      const quotationNumber = `QP${new Date().getFullYear()}${String(Date.now()).slice(-6)}`;
+      console.log('[QuotationService] 生成新报价号:', quotationNumber);
+      
+      // 计算新的有效期（默认30天后）
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 30);
+      
+      // 准备备注
+      let notes = `复制自报价: ${source.quotationNumber}`;
+      if (options?.includeNotes && source.notes) {
+        notes += `\n\n原报价备注：\n${source.notes}`;
+      }
+      
+      console.log('[QuotationService] 准备创建新报价...');
+      
+      // 创建新报价
+      const newQuotation = await prisma.quotation.create({
+        data: {
+          quotationNumber,
+          customerId: options?.newCustomerId || source.customer.id,
+          quotationDate: new Date(),
+          expiryDate,
+          status: QuotationStatus.DRAFT,
+          tradeTerms: source.tradeTerms,
+          currency: source.currency,
+          totalAmount: source.totalAmount,
+          notes,
+          
+          // 复制所有贸易相关字段
+          paymentTermId: source.paymentTermId,
+          shippingMethodId: source.shippingMethodId,
+          deliveryTermId: source.deliveryTermId,
+          bankInfoId: source.bankInfoId,
+          originPortId: source.originPortId,
+          destinationPortId: source.destinationPortId,
+          // exporterInfoId: source.exporterInfoId, // 注释掉，因为getQuotationById返回的对象没有这个字段
+          deliveryTime: source.deliveryTime ? new Date(source.deliveryTime) : undefined,
+          deliveryPlace: source.deliveryPlace,
+          paypalEmail: source.paypalEmail,
+          originCountry: source.originCountry,
+          destinationCountry: source.destinationCountry,
+          incotermsPlace: source.incotermsPlace,
+          // modeOfShipment: source.modeOfShipment, // 注释掉，因为getQuotationById返回的对象没有这个字段
+          
+          // 复制报价项目
+          quotationItems: {
+            create: source.items.map(item => ({
+              productId: item.productId,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              totalAmount: item.totalAmount,
+              notes: item.notes || undefined,
+            })),
+          },
+          
+          // 复制成本分解
+          costBreakdowns: {
+            create: source.costBreakdowns?.map(cost => ({
+              costType: cost.costType,
+              description: cost.description,
+              amount: cost.amount,
+              currency: cost.currency,
+              percentage: cost.percentage || undefined,
+              notes: cost.notes || undefined,
+            })) || [],
+          },
+        },
+        include: {
+          customer: true,
+          quotationItems: {
+            include: {
+              product: true,
+            },
+          },
+          costBreakdowns: true,
+          paymentTerm: true,
+          originPort: true,
+          destinationPort: true,
+          shippingMethod: true,
+          deliveryTerm: true,
+          bankInfo: true,
+        },
+      });
+      console.log('[QuotationService] 创建成功, 新报价 ID:', newQuotation.id);
+      
+      return newQuotation;
+    } catch (error) {
+      console.error('[QuotationService] 复制报价时出错:', error);
+      if (error instanceof Error) {
+        console.error('[QuotationService] 错误堆栈:', error.stack);
+      }
       throw error;
     }
   }

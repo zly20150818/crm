@@ -358,7 +358,7 @@ export default function CreateProductPage() {
                     <Input
                       id="price"
                       type="number"
-                      step="0.01"
+                      step="1"
                       min="0"
                       value={formData.unitPrice}
                       onChange={(e) => {

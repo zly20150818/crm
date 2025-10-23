@@ -649,7 +649,7 @@ export default function ProductsPage() {
               {categories.slice(1).map((category) => {
                 const displayName = category.name || ''; // 修复：提供默认值
                 const categoryProducts = products.filter((p) => 
-                  p.category.toLowerCase().includes(displayName.toLowerCase())
+                  p.category && typeof p.category === 'string' && p.category.toLowerCase().includes(displayName.toLowerCase())
                 );
                 const totalProducts = categoryProducts.length;
 

@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -24,6 +24,28 @@ export default function LoginPage() {
   })
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
+  
+  // 检查是否开启开发模式
+  const isDevMode = process.env.NEXT_PUBLIC_DEV_MODE === "true"
+  
+  // 开发模式下自动跳转
+  useEffect(() => {
+    if (isDevMode) {
+      router.push("/dashboard")
+    }
+  }, [isDevMode, router])
+  
+  // 开发模式下显示加载界面
+  if (isDevMode) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">🔧 开发模式：自动跳转到主页...</p>
+        </div>
+      </div>
+    )
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

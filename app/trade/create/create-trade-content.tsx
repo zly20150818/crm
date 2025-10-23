@@ -962,7 +962,7 @@ export default function CreateTradeContent() {
                       value={costData.domesticFreight}
                       onChange={(e) => setCostData({ ...costData, domesticFreight: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -973,7 +973,7 @@ export default function CreateTradeContent() {
                       value={costData.internationalFreight}
                       onChange={(e) => setCostData({ ...costData, internationalFreight: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -984,7 +984,7 @@ export default function CreateTradeContent() {
                       value={costData.exportDuty}
                       onChange={(e) => setCostData({ ...costData, exportDuty: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -995,7 +995,7 @@ export default function CreateTradeContent() {
                       value={costData.importDuty}
                       onChange={(e) => setCostData({ ...costData, importDuty: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -1006,7 +1006,7 @@ export default function CreateTradeContent() {
                       value={costData.insurance}
                       onChange={(e) => setCostData({ ...costData, insurance: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -1017,7 +1017,7 @@ export default function CreateTradeContent() {
                       value={costData.handlingFee}
                       onChange={(e) => setCostData({ ...costData, handlingFee: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                   <div>
@@ -1028,7 +1028,7 @@ export default function CreateTradeContent() {
                       value={costData.otherCosts}
                       onChange={(e) => setCostData({ ...costData, otherCosts: parseFloat(e.target.value) || 0 })}
                       min="0"
-                      step="0.01"
+                      step="1"
                     />
                   </div>
                 </div>

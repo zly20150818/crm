@@ -264,9 +264,13 @@ const CostTypeBadge = ({ type }: { type: CostType }) => {
   );
 };
 
-export default function QuotationDetailPage({ params }: { params: { id: string } }) {
+export default function QuotationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const { user } = useAuth();
+  
+  // 使用React.use()解包params Promise
+  const { id: quotationId } = use(params);
+  
   const [quotation, setQuotation] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pricingInfo, setPricingInfo] = useState<any>(null);
@@ -274,9 +278,6 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
   const [editingPrice, setEditingPrice] = useState<number>(0);
   const [bulkAdjustment, setBulkAdjustment] = useState<number>(0);
   const [isAdjustingAll, setIsAdjustingAll] = useState(false);
-  
-  // 直接从params中获取报价ID
-  const { id: quotationId } = params;
 
   useEffect(() => {
     const fetchQuotation = async () => {
@@ -532,27 +533,7 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
         const newOrder = await response.json();
         alert(`订单创建成功: ${newOrder.orderNumber}`);
         
-        // 更新报价状态为已转换
-        if (quotationId) {
-          try {
-            const updateResponse = await fetch(`/api/quotations/${quotationId}`, {
-              method: 'PUT',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ status: 'CONVERTED' }),
-            });
-            
-            if (updateResponse.ok) {
-              // 重新加载报价数据以更新状态显示
-              const updatedResponse = await fetch(`/api/quotations/${quotationId}`);
-              const updatedData = await updatedResponse.json();
-              setQuotation(updatedData);
-            }
-          } catch (error) {
-            console.error('更新报价状态时出错:', error);
-          }
-        }
+        // 不再修改报价状态，允许多次转订单
         
         // 跳转到订单详情页面
         router.push(`/orders/${newOrder.id}`);
@@ -563,6 +544,55 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
     } catch (error) {
       console.error('转换为订单时出错:', error);
       alert('转换为订单时出现错误，请查看控制台了解详情');
+    }
+  };
+
+  // 复制报价功能
+  const handleDuplicateQuotation = async () => {
+    console.log('[handleDuplicateQuotation] 开始执行', { quotation: !!quotation, quotationId });
+    
+    if (!quotation || !quotationId) {
+      console.error('[handleDuplicateQuotation] 缺少必要数据', { quotation: !!quotation, quotationId });
+      alert('报价数据未加载，请稍后再试');
+      return;
+    }
+    
+    console.log('[handleDuplicateQuotation] 显示确认对话框...');
+    if (!confirm(`确定要复制报价 ${quotation.quotationNumber} 吗？`)) {
+      console.log('[handleDuplicateQuotation] 用户取消操作');
+      return;
+    }
+    
+    console.log('[handleDuplicateQuotation] 用户确认，开始调用 API...');
+    
+    try {
+      const response = await fetch(`/api/quotations/${quotationId}/duplicate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          includeNotes: true, // 包含备注
+        }),
+      });
+      
+      console.log('[handleDuplicateQuotation] API 响应状态:', response.status);
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log('[handleDuplicateQuotation] 复制成功:', result);
+        alert(`报价复制成功！\n新报价号: ${result.quotation.quotationNumber}`);
+        
+        // 跳转到新报价的详情页
+        router.push(`/quotations/${result.quotation.id}`);
+      } else {
+        const errorData = await response.json();
+        console.error('[handleDuplicateQuotation] API 返回错误:', errorData);
+        alert(`复制报价失败: ${errorData.error}\n详情: ${errorData.details || ''}`);
+      }
+    } catch (error) {
+      console.error('[handleDuplicateQuotation] 复制报价时出错:', error);
+      alert('复制报价时出现错误，请查看控制台了解详情');
     }
   };
 
@@ -720,6 +750,10 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
               <ArrowLeft className="mr-2 h-4 w-4" />
               返回
             </Button>
+            <Button variant="outline" onClick={handleDuplicateQuotation}>
+              <Copy className="mr-2 h-4 w-4" />
+              复制报价
+            </Button>
             <Button variant="outline" onClick={handleEdit}>
               <Pencil className="mr-2 h-4 w-4" />
               编辑
@@ -736,9 +770,8 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
             <Button 
               variant="outline" 
               onClick={handleConvertToOrder}
-              disabled={quotation.status === 'CONVERTED'}
             >
-              <Copy className="mr-2 h-4 w-4" />
+              <FileText className="mr-2 h-4 w-4" />
               转订单
             </Button>
             <Button variant="destructive" onClick={handleDelete}>
@@ -810,7 +843,7 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                 <span className="total-amount">
                   {quotation.currency} {
                     // 如果有定价信息，显示包含利润的总价格
-                    pricingInfo 
+                    (pricingInfo?.finalTotalAmount != null)
                       ? pricingInfo.finalTotalAmount.toFixed(2)
                       : quotation.totalAmount.toFixed(2)
                   }
@@ -923,7 +956,7 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                       ) : (
                         `${quotation.currency} ${
                           // 如果有定价信息，显示包含利润的价格
-                          pricingInfo 
+                          (pricingInfo?.profitMargin != null)
                             ? (item.totalAmount / item.quantity * (1 + pricingInfo.profitMargin)).toFixed(2)
                             : item.unitPrice.toFixed(2)
                         }`
@@ -932,7 +965,7 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                     <TableCell className="text-right">
                       {quotation.currency} {
                         // 如果有定价信息，显示包含利润的价格
-                        pricingInfo 
+                        (pricingInfo?.profitMargin != null)
                           ? (item.totalAmount * (1 + pricingInfo.profitMargin)).toFixed(2)
                           : item.totalAmount.toFixed(2)
                       }
@@ -965,7 +998,7 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                   <TableCell className="text-right">
                     {quotation.currency} {
                       // 如果有定价信息，显示包含利润的总价格
-                      pricingInfo 
+                      (pricingInfo?.finalTotalAmount != null)
                         ? pricingInfo.finalTotalAmount.toFixed(2)
                         : quotation.totalAmount.toFixed(2)
                     }
@@ -1014,13 +1047,13 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                       <span className="total-amount">
                         {quotation.currency} {
                           // 如果有定价信息，显示包含利润的总价格
-                          pricingInfo 
+                          (pricingInfo?.finalTotalAmount != null)
                             ? pricingInfo.finalTotalAmount.toFixed(2)
                             : quotation.totalAmount.toFixed(2)
                         }
                       </span>
                     </div>
-                    {pricingInfo && (
+                    {pricingInfo && pricingInfo.originalTotalAmount != null && (
                       <div className="text-sm text-muted-foreground">
                         <div className="info-item">
                           <span className="info-label">成本</span>
@@ -1028,12 +1061,14 @@ export default function QuotationDetailPage({ params }: { params: { id: string }
                             {quotation.currency} {pricingInfo.originalTotalAmount.toFixed(2)}
                           </span>
                         </div>
-                        <div className="info-item">
-                          <span className="info-label">利润</span>
-                          <span className="info-value">
-                            {quotation.currency} {pricingInfo.profitAmount.toFixed(2)} ({(pricingInfo.profitMargin * 100).toFixed(1)}%)
-                          </span>
-                        </div>
+                        {pricingInfo.profitAmount != null && pricingInfo.profitMargin != null && (
+                          <div className="info-item">
+                            <span className="info-label">利润</span>
+                            <span className="info-value">
+                              {quotation.currency} {pricingInfo.profitAmount.toFixed(2)} ({(pricingInfo.profitMargin * 100).toFixed(1)}%)
+                            </span>
+                          </div>
+                        )}
                       </div>
                     )}
                     <p className="text-sm text-muted-foreground mt-3">

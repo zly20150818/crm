@@ -61,7 +61,7 @@ async function main() {
       name_en: 'Smartphone',
       description: '高性能智能手机',
       description_en: 'High-performance smartphone',
-      unitPrice: 299.99,
+      costPrice: 299.99,
       categoryId: createdCategories[0].id,
       unit: 'PCS' as any,
       weight: 0.2, // 200g
@@ -75,7 +75,7 @@ async function main() {
       name_en: 'Tablet',
       description: '轻薄便携平板电脑',
       description_en: 'Lightweight and portable tablet',
-      unitPrice: 199.99,
+      costPrice: 199.99,
       categoryId: createdCategories[0].id,
       unit: 'PCS' as any,
       weight: 0.5, // 500g
@@ -89,7 +89,7 @@ async function main() {
       name_en: 'Ceramic Dinnerware Set',
       description: '精美陶瓷餐具套装',
       description_en: 'Elegant ceramic dinnerware set',
-      unitPrice: 89.99,
+      costPrice: 89.99,
       categoryId: createdCategories[1].id,
       unit: 'SET' as any,
       weight: 2.0, // 2kg
@@ -103,7 +103,7 @@ async function main() {
       name_en: 'Stainless Steel Cookware',
       description: '高品质不锈钢厨具',
       description_en: 'High-quality stainless steel cookware',
-      unitPrice: 149.99,
+      costPrice: 149.99,
       categoryId: createdCategories[1].id,
       unit: 'SET' as any,
       weight: 3.5, // 3.5kg
@@ -117,7 +117,7 @@ async function main() {
       name_en: 'Men\'s T-Shirt',
       description: '舒适透气男士T恤',
       description_en: 'Comfortable and breathable men\'s t-shirt',
-      unitPrice: 19.99,
+      costPrice: 19.99,
       categoryId: createdCategories[2].id,
       unit: 'PCS' as any,
       weight: 0.3, // 300g

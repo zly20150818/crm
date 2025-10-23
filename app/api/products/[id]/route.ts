@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { serializeArray, normalizeProductArrayFields } from '@/lib/array-fields';
 
 const prisma = new PrismaClient();
 
@@ -30,20 +31,19 @@ export async function GET(
       id: product.id,
       name_en: product.name_en,
       name: product.name,
-      category: product.category?.name || product.category?.name_en || '未分类',
       categoryId: product.categoryId,
       description_en: product.description_en || '',
       description: product.description || '',
       price: (product as any).costPrice,
       unit: product.unit,
       sku: product.sku,
-      images: product.images || [],
+      ...normalizeProductArrayFields(product),
+      category: product.category?.name || product.category?.name_en || '未分类', // 必须在最后设置
       weight: product.weight,
       volume: product.volume,
       hsCode: product.hsCode,
       specifications: product.specifications,
       packagingInfo: product.packagingInfo,
-      certifications: product.certifications,
       createdAt: product.createdAt,
       updatedAt: product.updatedAt,
     };
@@ -112,8 +112,8 @@ export async function PUT(
         unit: unit || 'PCS',
         isActive: isActive !== undefined ? isActive : true,
         ...(categoryId && { categoryId }),
-        certifications: certifications || [],
-        images: images || [],
+        certifications: serializeArray(certifications),
+        images: serializeArray(images),
         weight: weight !== undefined ? weight : existingProduct.weight,
         volume: volume !== undefined ? volume : existingProduct.volume,
         hsCode: hsCode !== undefined ? hsCode : existingProduct.hsCode,
@@ -130,20 +130,19 @@ export async function PUT(
       id: updatedProduct.id,
       name_en: updatedProduct.name_en,
       name: updatedProduct.name,
-      category: updatedProduct.category?.name || updatedProduct.category?.name_en || '未分类',
       categoryId: updatedProduct.categoryId,
       description_en: updatedProduct.description_en || '',
       description: updatedProduct.description || '',
       price: (updatedProduct as any).costPrice, // 成本价始终以CNY存储
       unit: updatedProduct.unit,
       sku: updatedProduct.sku,
-      images: updatedProduct.images || [],
+      ...normalizeProductArrayFields(updatedProduct),
+      category: updatedProduct.category?.name || updatedProduct.category?.name_en || '未分类', // 必须在最后设置
       weight: updatedProduct.weight,
       volume: updatedProduct.volume,
       hsCode: updatedProduct.hsCode,
       specifications: updatedProduct.specifications,
       packagingInfo: updatedProduct.packagingInfo,
-      certifications: updatedProduct.certifications,
       createdAt: updatedProduct.createdAt,
       updatedAt: updatedProduct.updatedAt,
     };

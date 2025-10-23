@@ -17,7 +17,11 @@
     "create-unit-enum": "ts-node --project tsconfig.scripts.json scripts/create-unit-enum.ts",
     "check-unit-type": "ts-node --project tsconfig.scripts.json scripts/check-unit-type.ts",
     "seed:init-sql": "ts-node --project tsconfig.scripts.json scripts/run-sql-file.ts prisma/init_data.sql",
-    "seed": "ts-node --project tsconfig.scripts.json prisma/seed.ts"
+    "seed": "ts-node --project tsconfig.scripts.json prisma/seed.ts",
+    "seed:profit-rates": "ts-node --project tsconfig.scripts.json prisma/seed-profit-rates.ts",
+    "db:reset": "ts-node --project tsconfig.scripts.json scripts/reset-database.ts",
+    "db:check": "ts-node --project tsconfig.scripts.json scripts/check-database.ts",
+    "db:init": "npm run db:reset && npm run seed && npm run seed:profit-rates && npm run db:check"
   },
   "dependencies": {
     "@ai-sdk/openai": "latest",
@@ -58,7 +62,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "1.0.4",
-    "date-fns": "4.1.0",
+    "date-fns": "^3.6.0",
     "dotenv": "^16.4.5",
     "embla-carousel-react": "8.5.1",
     "input-otp": "1.4.1",
@@ -67,7 +71,7 @@
     "next-themes": "latest",
     "pg": "^8.16.3",
     "react": "^19",
-    "react-day-picker": "8.10.1",
+    "react-day-picker": "^9.11.1",
     "react-dom": "^19",
     "react-hook-form": "^7.54.1",
     "react-is": "^19.1.0",
@@ -78,9 +82,9 @@
     "sqlite3": "^5.1.7",
     "tailwind-merge": "^2.5.5",
     "tailwindcss-animate": "^1.0.7",
-    "vaul": "^0.9.6",
+    "vaul": "^1.1.1",
     "xlsx": "^0.18.5",
-    "zod": "^3.24.1"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

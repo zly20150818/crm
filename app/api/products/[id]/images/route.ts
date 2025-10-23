@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
+import { serializeArray, deserializeArray } from '@/lib/array-fields';
 
 const prisma = new PrismaClient();
 
@@ -63,15 +64,16 @@ export async function POST(
     }
     
     // 更新产品图片数组
-    const updatedImages = [...product.images, ...uploadedImageUrls];
+    const currentImages = deserializeArray(product.images);
+    const updatedImages = [...currentImages, ...uploadedImageUrls];
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
-      data: { images: updatedImages }
+      data: { images: serializeArray(updatedImages) }
     });
     
     return NextResponse.json({ 
       message: '图片上传成功', 
-      images: updatedProduct.images 
+      images: deserializeArray(updatedProduct.images)
     });
   } catch (error) {
     console.error('上传图片时出错:', error);
@@ -118,14 +120,14 @@ export async function PUT(
     // 更新产品图片数组
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
-      data: { images }
+      data: { images: serializeArray(images) }
     });
     
     console.log('主图设置成功:', updatedProduct.images);
     
     return NextResponse.json({ 
       message: '主图设置成功', 
-      images: updatedProduct.images 
+      images: deserializeArray(updatedProduct.images)
     });
   } catch (error) {
     console.error('设置主图时出错:', error);
@@ -171,21 +173,22 @@ export async function DELETE(
       );
     }
     
-    console.log('产品图片数组:', product.images);
+    console.log('产品图片数组:', deserializeArray(product.images));
     console.log('图片索引:', imageIndex);
-    console.log('图片数组长度:', product.images?.length);
+    const currentImages = deserializeArray(product.images);
+    console.log('图片数组长度:', currentImages.length);
     
     // 检查图片索引是否有效
-    if (!product.images || imageIndex >= product.images.length) {
-      console.log('图片索引无效:', { imageIndex, imagesLength: product.images?.length });
+    if (!currentImages || imageIndex >= currentImages.length) {
+      console.log('图片索引无效:', { imageIndex, imagesLength: currentImages.length });
       return NextResponse.json(
-        { error: `图片索引无效: 索引${imageIndex}超出了图片数组范围${product.images?.length || 0}` },
+        { error: `图片索引无效: 索引${imageIndex}超出了图片数组范围${currentImages.length}` },
         { status: 400 }
       );
     }
     
     // 从数组中移除指定图片
-    const updatedImages = [...(product.images || [])];
+    const updatedImages = [...currentImages];
     const [deletedImage] = updatedImages.splice(imageIndex, 1);
     
     console.log('删除的图片:', deletedImage);
@@ -194,14 +197,14 @@ export async function DELETE(
     // 更新产品图片数组
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
-      data: { images: updatedImages }
+      data: { images: serializeArray(updatedImages) }
     });
     
     console.log('产品图片数组更新成功:', updatedProduct.images);
     
     return NextResponse.json({ 
       message: '图片删除成功', 
-      images: updatedProduct.images 
+      images: deserializeArray(updatedProduct.images)
     });
   } catch (error) {
     console.error('删除图片时出错:', error);
