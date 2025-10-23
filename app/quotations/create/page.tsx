@@ -2323,7 +2323,7 @@ export default function QuotationCreatePage() {
                         <TableCell className="text-right">¥{item.unitCost.toFixed(2)}</TableCell>
                         <TableCell className="text-right">¥{item.allocatedCost.toFixed(2)}</TableCell>
                         <TableCell className="text-right">¥{item.totalCost.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">¥{item.unitPrice.toFixed(2)}{item.isCustom && <span className="text-blue-600 text-xs font-semibold ml-1">(自)</span>}</TableCell>
+                        <TableCell className="text-right">¥{item.effectiveUnitPrice.toFixed(2)}{item.isCustom && <span className="text-blue-600 text-xs font-semibold ml-1">(自)</span>}</TableCell>
                         <TableCell className={`text-right ${item.unitProfit < 0 ? 'text-red-600' : 'text-green-600'}`}>
                           ¥{item.unitProfit.toFixed(2)}
                         </TableCell>
