@@ -196,6 +196,52 @@ export default function SelectProductsForCalculation() {
         </div>
       </div>
 
+      {/* 通用参数设置移到顶部 */}
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle>报价参数设置</CardTitle>
+          <CardDescription>设置报价的通用参数</CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <Label htmlFor="profitRate">利润率</Label>
+            <Input
+              id="profitRate"
+              type="number"
+              step="0.01"
+              value={generalParams.profitRate}
+              onChange={(e) => handleGeneralParamsChange('profitRate', e.target.value)}
+            />
+          </div>
+          
+          <div>
+            <Label>贸易术语</Label>
+            <Select 
+              value={generalParams.tradeTerms} 
+              onValueChange={(value) => handleGeneralParamsChange('tradeTerms', value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(TradeTerms).map(term => (
+                  <SelectItem key={term} value={term}>{term}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <div>
+            <Label htmlFor="currency">货币</Label>
+            <Input
+              id="currency"
+              value={generalParams.currency}
+              onChange={(e) => handleGeneralParamsChange('currency', e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* 左侧：选择客户 */}
         <Card>
@@ -356,52 +402,6 @@ export default function SelectProductsForCalculation() {
           </CardContent>
         </Card>
       </div>
-      
-      {/* 通用参数设置 */}
-      <Card className="mt-8">
-        <CardHeader>
-          <CardTitle>报价参数设置</CardTitle>
-          <CardDescription>设置报价的通用参数</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <Label htmlFor="profitRate">利润率</Label>
-            <Input
-              id="profitRate"
-              type="number"
-              step="0.01"
-              value={generalParams.profitRate}
-              onChange={(e) => handleGeneralParamsChange('profitRate', e.target.value)}
-            />
-          </div>
-          
-          <div>
-            <Label>贸易术语</Label>
-            <Select 
-              value={generalParams.tradeTerms} 
-              onValueChange={(value) => handleGeneralParamsChange('tradeTerms', value)}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.values(TradeTerms).map(term => (
-                  <SelectItem key={term} value={term}>{term}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          
-          <div>
-            <Label htmlFor="currency">货币</Label>
-            <Input
-              id="currency"
-              value={generalParams.currency}
-              onChange={(e) => handleGeneralParamsChange('currency', e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
