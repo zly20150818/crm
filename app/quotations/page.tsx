@@ -138,12 +138,16 @@ export default function QuotationListPage() {
     router.push('/quotations/create');
   };
 
-  const handleNewCalculator = () => {
-    router.push('/quotations/new-calculate');
-  };
-
   const handleMultiProductCalculator = () => {
     router.push('/quotations/new-calculate/multi-product');
+  };
+
+  const handleSelectProductsForCalculation = () => {
+    router.push('/quotations/select-products-for-calculation');
+  };
+
+  const handleNewCalculator = () => {
+    router.push('/quotations/new-calculate');
   };
 
   const handleViewQuotation = (quotationId: string) => {
@@ -241,6 +245,10 @@ export default function QuotationListPage() {
               
             </div>
             <div className="flex gap-2">
+              <Button onClick={handleSelectProductsForCalculation} className="w-full sm:w-auto">
+                <Plus className="mr-2 h-4 w-4" />
+                选择产品计算报价
+              </Button>
               <Button onClick={handleMultiProductCalculator} variant="outline" className="w-full sm:w-auto">
                 <Calculator className="mr-2 h-4 w-4" />
                 多产品计算器

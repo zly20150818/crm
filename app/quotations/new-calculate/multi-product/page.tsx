@@ -3,7 +3,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,6 +78,43 @@ export default function MultiProductQuotationCalculator() {
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 初始化数据
+  useEffect(() => {
+    // 检查是否有从选择页面传递过来的数据
+    const savedData = sessionStorage.getItem('quotationCalculationData');
+    if (savedData) {
+      try {
+        const data = JSON.parse(savedData);
+        
+        // 设置客户信息（如果需要显示）
+        // 设置产品信息
+        if (data.products && data.products.length > 0) {
+          const productForms: ProductFormData[] = data.products.map((product: any, index: number) => ({
+            id: product.id || Date.now().toString() + index,
+            productName: product.name || `产品${index + 1}`,
+            productCost: product.costPrice ? product.costPrice.toString() : '0.00',
+            quantity: product.quantity ? product.quantity.toString() : '1000',
+            packagingCost: '1.50', // 默认包装费用
+            vatRate: '0.13', // 默认增值税率
+            exportTaxRefundRate: '0.13' // 默认出口退税率
+          }));
+          
+          setProducts(productForms);
+        }
+        
+        // 设置通用参数
+        if (data.generalParams) {
+          setGeneralParams(data.generalParams);
+        }
+        
+        // 清除已使用的session数据
+        sessionStorage.removeItem('quotationCalculationData');
+      } catch (err) {
+        console.error('解析保存的数据时出错:', err);
+      }
+    }
+  }, []);
 
   const handleAddProduct = () => {
     const newProduct: ProductFormData = {
