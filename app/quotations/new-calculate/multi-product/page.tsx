@@ -74,6 +74,9 @@ export default function MultiProductQuotationCalculator() {
     tradeTerms: TradeTerms.FOB,
     currency: 'USD'
   });
+  
+  const [exchangeRate, setExchangeRate] = useState<number | null>(null);
+  const [exchangeRateLoading, setExchangeRateLoading] = useState(false);
 
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -115,6 +118,37 @@ export default function MultiProductQuotationCalculator() {
       }
     }
   }, []);
+
+  // 获取汇率
+  useEffect(() => {
+    const fetchExchangeRate = async () => {
+      // 如果货币是CNY，不需要显示汇率
+      if (generalParams.currency === 'CNY') {
+        setExchangeRate(null);
+        return;
+      }
+      
+      setExchangeRateLoading(true);
+      
+      try {
+        const response = await fetch(`/api/exchange-rates/latest?from=${generalParams.currency}&to=CNY`);
+        const data = await response.json();
+        
+        if (data.rate) {
+          setExchangeRate(data.rate);
+        } else {
+          setExchangeRate(null);
+        }
+      } catch (error) {
+        console.error('获取汇率时出错:', error);
+        setExchangeRate(null);
+      } finally {
+        setExchangeRateLoading(false);
+      }
+    };
+
+    fetchExchangeRate();
+  }, [generalParams.currency]);
 
   const handleAddProduct = () => {
     const newProduct: ProductFormData = {
@@ -402,11 +436,33 @@ export default function MultiProductQuotationCalculator() {
               
               <div>
                 <Label htmlFor="currency">货币</Label>
-                <Input
-                  id="currency"
-                  value={generalParams.currency}
-                  onChange={(e) => handleGeneralParamsChange('currency', e.target.value)}
-                />
+                <Select 
+                  value={generalParams.currency} 
+                  onValueChange={(value) => handleGeneralParamsChange('currency', value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">美元 (USD)</SelectItem>
+                    <SelectItem value="EUR">欧元 (EUR)</SelectItem>
+                    <SelectItem value="GBP">英镑 (GBP)</SelectItem>
+                    <SelectItem value="JPY">日元 (JPY)</SelectItem>
+                    <SelectItem value="CNY">人民币 (CNY)</SelectItem>
+                    <SelectItem value="CAD">加拿大元 (CAD)</SelectItem>
+                    <SelectItem value="AUD">澳大利亚元 (AUD)</SelectItem>
+                    <SelectItem value="CHF">瑞士法郎 (CHF)</SelectItem>
+                    <SelectItem value="HKD">港币 (HKD)</SelectItem>
+                    <SelectItem value="SGD">新加坡元 (SGD)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {generalParams.currency !== 'CNY' && (
+                  <div className="text-sm text-blue-600 mt-1">
+                    {exchangeRateLoading ? '获取汇率中...' : 
+                     exchangeRate ? `汇率: 1 ${generalParams.currency} = ${exchangeRate.toFixed(4)} CNY` : 
+                     '无法获取汇率'}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
