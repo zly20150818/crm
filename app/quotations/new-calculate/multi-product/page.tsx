@@ -227,82 +227,88 @@ export default function MultiProductQuotationCalculator() {
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {products.map((product, index) => (
-                <Card key={product.id} className="p-4">
-                  <div className="flex justify-between items-center mb-3">
-                    <h3 className="font-medium">{product.productName}</h3>
-                    {products.length > 1 && (
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => handleRemoveProduct(product.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor={`productName-${product.id}`}>产品名称</Label>
-                      <Input
-                        id={`productName-${product.id}`}
-                        value={product.productName}
-                        onChange={(e) => handleProductChange(product.id, 'productName', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`productCost-${product.id}`}>产品单价 (含税)</Label>
-                      <Input
-                        id={`productCost-${product.id}`}
-                        type="number"
-                        step="0.01"
-                        value={product.productCost}
-                        onChange={(e) => handleProductChange(product.id, 'productCost', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`quantity-${product.id}`}>数量</Label>
-                      <Input
-                        id={`quantity-${product.id}`}
-                        type="number"
-                        value={product.quantity}
-                        onChange={(e) => handleProductChange(product.id, 'quantity', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`packagingCost-${product.id}`}>包装费用 (每件)</Label>
-                      <Input
-                        id={`packagingCost-${product.id}`}
-                        type="number"
-                        step="0.01"
-                        value={product.packagingCost}
-                        onChange={(e) => handleProductChange(product.id, 'packagingCost', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`vatRate-${product.id}`}>增值税率</Label>
-                      <Input
-                        id={`vatRate-${product.id}`}
-                        type="number"
-                        step="0.01"
-                        value={product.vatRate}
-                        onChange={(e) => handleProductChange(product.id, 'vatRate', e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor={`exportTaxRefundRate-${product.id}`}>出口退税率</Label>
-                      <Input
-                        id={`exportTaxRefundRate-${product.id}`}
-                        type="number"
-                        step="0.01"
-                        value={product.exportTaxRefundRate}
-                        onChange={(e) => handleProductChange(product.id, 'exportTaxRefundRate', e.target.value)}
-                      />
-                    </div>
-                  </div>
-                </Card>
-              ))}
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[200px]">产品名称</TableHead>
+                    <TableHead>产品单价 (含税)</TableHead>
+                    <TableHead>数量</TableHead>
+                    <TableHead>包装费用 (每件)</TableHead>
+                    <TableHead>增值税率</TableHead>
+                    <TableHead>出口退税率</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {products.map((product, index) => (
+                    <TableRow key={product.id}>
+                      <TableCell>
+                        <Input
+                          value={product.productName}
+                          onChange={(e) => handleProductChange(product.id, 'productName', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={product.productCost}
+                          onChange={(e) => handleProductChange(product.id, 'productCost', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          value={product.quantity}
+                          onChange={(e) => handleProductChange(product.id, 'quantity', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={product.packagingCost}
+                          onChange={(e) => handleProductChange(product.id, 'packagingCost', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={product.vatRate}
+                          onChange={(e) => handleProductChange(product.id, 'vatRate', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={product.exportTaxRefundRate}
+                          onChange={(e) => handleProductChange(product.id, 'exportTaxRefundRate', e.target.value)}
+                          className="w-full"
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {products.length > 1 && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handleRemoveProduct(product.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
           
