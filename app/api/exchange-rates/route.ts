@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
         ? await exchangeRateService.getExchangeRateByDate(fromCurrency, toCurrency, new Date(date))
         : await exchangeRateService.getLatestExchangeRate(fromCurrency, toCurrency);
       
-      return Response.json({ rate });
+      return Response.json({ rate: rate?.rate || null, date: rate?.date || null });
     } else {
       // 获取所有活跃汇率
       const rates = await exchangeRateService.getAllActiveRates();

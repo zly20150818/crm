@@ -25,7 +25,8 @@ import {
   ArrowRight,
   Users,
   Package,
-  Calculator
+  Calculator,
+  Info
 } from 'lucide-react';
 import { TradeTerms } from '@/types/trade';
 
@@ -41,6 +42,13 @@ interface Customer {
   id: string;
   name: string;
   company: string;
+  currency: string; // 客户的默认货币
+}
+
+interface CurrencyInfo {
+  code: string;
+  name: string;
+  rate?: number; // 人民币兑该货币的汇率
 }
 
 export default function SelectProductsForCalculation() {
@@ -62,6 +70,21 @@ export default function SelectProductsForCalculation() {
     tradeTerms: TradeTerms.FOB,
     currency: 'USD'
   });
+  
+  const [exchangeRate, setExchangeRate] = useState<number | null>(null);
+  const [exchangeRateLoading, setExchangeRateLoading] = useState(false);
+  const [currencyOptions, setCurrencyOptions] = useState<CurrencyInfo[]>([
+    { code: 'USD', name: '美元 (USD)' },
+    { code: 'EUR', name: '欧元 (EUR)' },
+    { code: 'GBP', name: '英镑 (GBP)' },
+    { code: 'JPY', name: '日元 (JPY)' },
+    { code: 'CNY', name: '人民币 (CNY)' },
+    { code: 'CAD', name: '加拿大元 (CAD)' },
+    { code: 'AUD', name: '澳大利亚元 (AUD)' },
+    { code: 'CHF', name: '瑞士法郎 (CHF)' },
+    { code: 'HKD', name: '港币 (HKD)' },
+    { code: 'SGD', name: '新加坡元 (SGD)' }
+  ]);
 
   // Fetch products from API
   useEffect(() => {
@@ -95,6 +118,83 @@ export default function SelectProductsForCalculation() {
     fetchCustomers();
   }, []);
 
+  // 获取所有货币的汇率
+  useEffect(() => {
+    const fetchCurrencyRates = async () => {
+      try {
+        // 获取所有涉及CNY的汇率
+        const response = await fetch('/api/exchange-rates');
+        const data = await response.json();
+        
+        if (data.rates) {
+          // 更新货币选项，添加汇率信息
+          setCurrencyOptions(prev => prev.map(currency => {
+            // 查找该货币对CNY的汇率
+            const rateInfo = data.rates.find((rate: any) => 
+              (rate.fromCurrency === currency.code && rate.toCurrency === 'CNY') ||
+              (rate.fromCurrency === 'CNY' && rate.toCurrency === currency.code)
+            );
+            
+            if (rateInfo) {
+              // 如果是CNY到该货币，需要取倒数
+              const rate = rateInfo.fromCurrency === 'CNY' ? 
+                (1 / rateInfo.rate).toFixed(4) : 
+                rateInfo.rate.toFixed(4);
+              
+              return {
+                ...currency,
+                rate: parseFloat(rate)
+              };
+            }
+            
+            return currency;
+          }));
+        }
+      } catch (error) {
+        console.error('获取货币汇率时出错:', error);
+      }
+    };
+
+    fetchCurrencyRates();
+  }, []);
+
+  // 当客户或货币改变时，获取汇率
+  useEffect(() => {
+    const fetchExchangeRate = async () => {
+      if (!selectedCustomer && generalParams.currency === 'USD') {
+        return;
+      }
+      
+      const targetCurrency = selectedCustomer?.currency || generalParams.currency;
+      
+      // 如果目标货币是CNY，不需要显示汇率
+      if (targetCurrency === 'CNY') {
+        setExchangeRate(null);
+        return;
+      }
+      
+      setExchangeRateLoading(true);
+      
+      try {
+        const response = await fetch(`/api/exchange-rates/latest?from=${targetCurrency}&to=CNY`);
+        const data = await response.json();
+        
+        if (data.rate) {
+          setExchangeRate(data.rate);
+        } else {
+          setExchangeRate(null);
+        }
+      } catch (error) {
+        console.error('获取汇率时出错:', error);
+        setExchangeRate(null);
+      } finally {
+        setExchangeRateLoading(false);
+      }
+    };
+
+    fetchExchangeRate();
+  }, [selectedCustomer, generalParams.currency]);
+
   // Filter products based on search term
   useEffect(() => {
     if (searchProductTerm) {
@@ -120,6 +220,16 @@ export default function SelectProductsForCalculation() {
       setFilteredCustomers(customers);
     }
   }, [searchCustomerTerm, customers]);
+
+  // 当选择客户时，更新货币
+  useEffect(() => {
+    if (selectedCustomer) {
+      setGeneralParams(prev => ({
+        ...prev,
+        currency: selectedCustomer.currency || 'USD'
+      }));
+    }
+  }, [selectedCustomer]);
 
   const handleSelectProduct = (product: Product) => {
     if (!selectedProducts[product.id]) {
@@ -232,12 +342,40 @@ export default function SelectProductsForCalculation() {
           </div>
           
           <div>
-            <Label htmlFor="currency">货币</Label>
-            <Input
-              id="currency"
-              value={generalParams.currency}
-              onChange={(e) => handleGeneralParamsChange('currency', e.target.value)}
-            />
+            <div className="flex items-center justify-between">
+              <Label htmlFor="currency">货币</Label>
+              {exchangeRate && !exchangeRateLoading && (
+                <div className="text-sm text-blue-600 flex items-center">
+                  <Info className="h-3 w-3 mr-1" />
+                  汇率: 1 {selectedCustomer?.currency || generalParams.currency} = {exchangeRate.toFixed(4)} CNY
+                </div>
+              )}
+              {exchangeRateLoading && (
+                <div className="text-sm text-blue-600">获取汇率中...</div>
+              )}
+            </div>
+            <Select 
+              value={generalParams.currency} 
+              onValueChange={(value) => handleGeneralParamsChange('currency', value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {currencyOptions.map(currency => (
+                  <SelectItem key={currency.code} value={currency.code}>
+                    <div className="flex justify-between items-center w-full">
+                      <span>{currency.name}</span>
+                      {currency.rate && currency.code !== 'CNY' && (
+                        <span className="text-xs text-blue-600 ml-2">
+                          1 CNY = {currency.rate} {currency.code}
+                        </span>
+                      )}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -270,6 +408,7 @@ export default function SelectProductsForCalculation() {
                   <div>
                     <h3 className="font-medium">{selectedCustomer.name}</h3>
                     <p className="text-sm text-gray-600">{selectedCustomer.company}</p>
+                    <p className="text-sm text-gray-600">默认货币: {selectedCustomer.currency}</p>
                   </div>
                   <Button 
                     variant="outline" 
@@ -287,6 +426,7 @@ export default function SelectProductsForCalculation() {
                     <TableRow>
                       <TableHead>客户名称</TableHead>
                       <TableHead>公司</TableHead>
+                      <TableHead>默认货币</TableHead>
                       <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -295,6 +435,7 @@ export default function SelectProductsForCalculation() {
                       <TableRow key={customer.id}>
                         <TableCell className="font-medium">{customer.name}</TableCell>
                         <TableCell>{customer.company}</TableCell>
+                        <TableCell>{customer.currency}</TableCell>
                         <TableCell className="text-right">
                           <Button 
                             size="sm" 
