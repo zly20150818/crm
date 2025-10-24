@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { TradeTerms } from '@/types/trade';
 import { newQuotationService } from '@/services/trade/NewQuotationService';
+import { ProductSelectorDialog } from '@/components/quotation/product-selector-dialog';
 
 interface ProductFormData {
   id: string;
@@ -45,6 +46,18 @@ interface DomesticFeesFormData {
   customsFee: string;
   portCharges: string;
   otherDomesticFees: string;
+}
+
+interface Product {
+  id: string;
+  name: string;
+  name_en?: string;
+  sku: string;
+  costPrice: number;
+  unit: string;
+  weight?: number;
+  volume?: number;
+  quantity?: number;
 }
 
 export default function MultiProductQuotationCalculator() {
@@ -77,6 +90,9 @@ export default function MultiProductQuotationCalculator() {
   
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
   const [exchangeRateLoading, setExchangeRateLoading] = useState(false);
+
+  // 产品选择器状态
+  const [isProductSelectorOpen, setIsProductSelectorOpen] = useState(false);
 
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -151,16 +167,7 @@ export default function MultiProductQuotationCalculator() {
   }, [generalParams.currency]);
 
   const handleAddProduct = () => {
-    const newProduct: ProductFormData = {
-      id: Date.now().toString(),
-      productName: `产品${products.length + 1}`,
-      productCost: '0.00',
-      quantity: '0',
-      packagingCost: '0.00',
-      vatRate: '0.13',
-      exportTaxRefundRate: '0.13'
-    };
-    setProducts([...products, newProduct]);
+    setIsProductSelectorOpen(true);
   };
 
   const handleRemoveProduct = (id: string) => {
@@ -181,6 +188,21 @@ export default function MultiProductQuotationCalculator() {
 
   const handleGeneralParamsChange = (field: string, value: string) => {
     setGeneralParams({ ...generalParams, [field]: value });
+  };
+
+  // 处理从产品选择器选择的产品
+  const handleProductsSelect = (selectedProducts: Product[]) => {
+    const newProductForms: ProductFormData[] = selectedProducts.map((product, index) => ({
+      id: product.id,
+      productName: product.name || `产品${products.length + index + 1}`,
+      productCost: product.costPrice?.toString() || '0.00',
+      quantity: product.quantity?.toString() || '1000',
+      packagingCost: '1.50', // 默认包装费用
+      vatRate: '0.13', // 默认增值税率
+      exportTaxRefundRate: '0.13' // 默认出口退税率
+    }));
+    
+    setProducts([...products, ...newProductForms]);
   };
 
   const calculateQuotation = async () => {
@@ -563,6 +585,20 @@ export default function MultiProductQuotationCalculator() {
           </Card>
         </div>
       </div>
+      
+      {/* 产品选择器对话框 */}
+      <ProductSelectorDialog
+        open={isProductSelectorOpen}
+        onOpenChange={setIsProductSelectorOpen}
+        onProductsSelect={handleProductsSelect}
+        existingProducts={products.map(p => ({ 
+          id: p.id, 
+          name: p.productName, 
+          sku: '', 
+          costPrice: parseFloat(p.productCost), 
+          unit: '' 
+        }))}
+      />
     </div>
   );
 }
