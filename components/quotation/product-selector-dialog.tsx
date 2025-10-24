@@ -41,6 +41,7 @@ interface Product {
   unit: string;
   weight?: number;
   volume?: number;
+  packagingInfo?: string; // 添加包装信息字段
 }
 
 interface ProductSelectorDialogProps {
@@ -113,7 +114,8 @@ export function ProductSelectorDialog({
         // 确保产品数据使用costPrice字段
         const productsWithCostPrice = (data.products || []).map((product: any) => ({
           ...product,
-          costPrice: product.costPrice ?? product.unitPrice ?? product.price ?? 0  // 使用costPrice，如果不存在则使用unitPrice或price，如果都不存在则默认为0
+          costPrice: product.costPrice ?? product.unitPrice ?? product.price ?? 0,  // 使用costPrice，如果不存在则使用unitPrice或price，如果都不存在则默认为0
+          packagingInfo: product.packagingInfo || '1.50' // 添加包装信息字段，如果没有则使用默认值1.50
         }));
         
         // 过滤掉已选择的产品

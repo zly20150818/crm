@@ -58,6 +58,7 @@ interface Product {
   weight?: number;
   volume?: number;
   quantity?: number;
+  packagingInfo?: string; // 添加包装信息字段
 }
 
 export default function MultiProductQuotationCalculator() {
@@ -197,7 +198,7 @@ export default function MultiProductQuotationCalculator() {
       productName: product.name || `产品${products.length + index + 1}`,
       productCost: product.costPrice?.toString() || '0.00',
       quantity: product.quantity?.toString() || '1000',
-      packagingCost: '1.50', // 默认包装费用
+      packagingCost: product.packagingInfo || '1.50', // 从产品数据获取包装费用，如果没有则使用默认值1.50
       vatRate: '0.13', // 默认增值税率
       exportTaxRefundRate: '0.13' // 默认出口退税率
     }));
