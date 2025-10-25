@@ -135,20 +135,6 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // 检查是否有报价正在使用这个银行信息
-    const quotationCount = await prisma.quotation.count({
-      where: {
-        bankInfoId: id,
-      },
-    });
-
-    if (quotationCount > 0) {
-      return NextResponse.json(
-        { error: '无法删除正在使用的银行信息' },
-        { status: 400 }
-      );
-    }
-
     await prisma.bankInfo.delete({
       where: { id },
     });

@@ -272,19 +272,6 @@ export async function DELETE(request: Request) {
     }
 
     // 检查是否有报价正在使用这个出口方信息
-    const quotationCount = await prisma.quotation.count({
-      where: {
-        exporterInfoId: id
-      }
-    })
-
-    if (quotationCount > 0) {
-      return NextResponse.json(
-        { error: '无法删除正在使用的出口方信息' },
-        { status: 400 }
-      )
-    }
-
     await prisma.exporterInfo.delete({
       where: { id }
     })

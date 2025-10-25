@@ -1,3 +1,7 @@
+// Replaced by Rovo Dev based on docs/prisma_schema_redesign.prisma
+// New schema for quotation workflow with ServiceProvider/ServiceProviderContact, HSCodeTaxRate,
+// QuotationTemplate, QuotationItem, QuotationRequest, QuotationCommunication, DomesticCostTemplate, etc.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,692 +11,269 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  SALES
+  ADMIN
+}
+
 model User {
-  id                String              @id @default(cuid())
-  email             String              @unique
-  firstName         String
-  lastName          String
-  company           String?
-  role              String              @default("User")
-  isActive          Boolean             @default(true)
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  AIConversation    AIConversation[]
-  customer          Customer?
-  Document          Document[]
-  createdOrders     Order[]
-  createdQuotations Quotation[]         @relation("UserQuotations")
-  assignedTasks     Task[]
-  WorkflowExecution WorkflowExecution[]
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  role           UserRole  @default(SALES)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  quotations     QuotationTemplate[]
 }
 
-model Customer {
-  id          String            @id @default(cuid())
-  name        String
-  phone       String?
-  email       String?
-  country     String?
-  address     String?
-  creditLevel String?
-  taxId       String?
-  currency    String?           @default("USD")
-  language    String?           @default("en")
-  notes       String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  userId      String?           @unique
-  company     String?
-  company_en  String?
-  avatar      String?
-  companyLogo String?
-  user        User?             @relation(fields: [userId], references: [id])
-  contacts    CustomerContact[]
-  Document    Document[]
-  orders      Order[]
-  Quotation   Quotation[]
+enum ServiceProviderType {
+  LOGISTICS_DOMESTIC
+  FREIGHT_FORWARDER
+  CUSTOMS_BROKER
+  PORT_OPERATOR
+  INSURANCE_COMPANY
+  INSPECTION_AGENCY
+  CERTIFICATE_AGENCY
+  BANK
+  PACKAGING_SUPPLIER
 }
 
-model CustomerContact {
-  id         String   @id @default(cuid())
-  customerId String
-  firstName  String
-  lastName   String
-  email      String?
-  phone      String?
-  position   String?
-  isPrimary  Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+model ServiceProvider {
+  id              String                @id @default(cuid())
+  type            ServiceProviderType
+  companyName     String
+  companyName_en  String?
+  shortName       String?
+  serviceScope    String?
+  coveragePorts   String?
+  rating          Float?    @default(5)
+  responseTime    Int?
+  reliability     Float?
+  priceLevel      String?
+  isPreferred     Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  contacts        ServiceProviderContact[]
+  requests        QuotationRequest[]
 }
 
-model ProductCategory {
-  id          String            @id @default(cuid())
-  name        String
-  name_en     String?
-  description String?
-  parentId    String?
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  products    Product[]
-  parent      ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
-  children    ProductCategory[] @relation("CategoryTree")
-}
-
-model Product {
-  id             String           @id @default(cuid())
-  sku            String           @unique
-  categoryId     String?
-  weight         Float?
-  volume         Float?
-  packagingInfo  String?
-  certifications String?          @default("[]")
-  isActive       Boolean          @default(true)
-  notes          String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  description    String?
-  description_en String?
-  name           String
-  name_en        String
-  unit           ProductUnit      @default(PCS)
-  images         String?          @default("[]")
-  hsCode         String?
-  specifications String?
-  costPrice      Float            @default(0.0)
-  costPriceType  CostPriceType    @default(EXCLUDE_TAX) // 新增：标识成本价是否含税
-  orderItems     OrderItem[]
-  category       ProductCategory? @relation(fields: [categoryId], references: [id])
-  quotationItems QuotationItem[]
-}
-
-model Order {
-  id                 String            @id @default(cuid())
-  orderNumber        String            @unique
-  customerId         String
-  orderDate          DateTime          @default(now())
-  deliveryDate       DateTime?
-  tradeTerms         TradeTerms
-  status             OrderStatus       @default(PENDING)
-  currency           String            @default("USD")
-  totalAmount        Float             @default(0.0)
-  totalWeight        Float             @default(0.0)
-  totalVolume        Float             @default(0.0)
-  incotermsPlace     String?
-  originCountry      String?
-  destinationCountry String?
-  paymentTerms       String?
+model ServiceProviderContact {
+  id                 String           @id @default(cuid())
+  serviceProviderId  String
+  serviceProvider    ServiceProvider  @relation(fields: [serviceProviderId], references: [id], onDelete: Cascade)
+  name               String
+  position           String?
+  department         String?
+  phone              String?
+  mobile             String?
+  email              String?
+  wechat             String?
+  whatsapp           String?
+  preferredContact   String?
+  language           String? @default("zh-CN")
+  workingHours       String?
+  timezone           String?
+  isPrimary          Boolean  @default(false)
+  isActive           Boolean  @default(true)
   notes              String?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  quotationId        String?
-  userId             String?
-  AIMessage          AIMessage[]
-  documents          Document[]
-  customer           Customer          @relation(fields: [customerId], references: [id])
-  quotation          Quotation?        @relation("QuotationOrders", fields: [quotationId], references: [id])
-  User               User?             @relation(fields: [userId], references: [id])
-  orderItems         OrderItem[]
-  payments           OrderPayment[]
-  tasks              Task[]
-  workflowInstance   WorkflowInstance?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  @@index([serviceProviderId])
 }
 
-model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  productId   String
-  quantity    Int      @default(1)
-  unitPrice   Float
-  totalAmount Float
-  notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product  @relation(fields: [productId], references: [id])
-}
-
-model OrderPayment {
-  id             String        @id @default(cuid())
-  orderId        String
-  amount         Float
-  currency       String        @default("USD")
-  paymentDate    DateTime
-  paymentMethod  PaymentMethod
-  transactionRef String?
-  notes          String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  order          Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-}
-
-model QuotationCostBreakdown {
-  id          String    @id @default(cuid())
-  quotationId String
-  costType    CostType
-  description String
-  amount      Float
-  currency    String    @default("USD")
-  percentage  Float?
-  notes       String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-}
-
-model PaymentTerm {
-  id             String      @id @default(cuid())
-  name           String
-  description    String
-  isActive       Boolean     @default(true)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  description_en String?
-  name_en        String?
-  abbreviation   String?     @unique
-  quotations     Quotation[]
-}
-
-model Quotation {
-  id                 String                   @id @default(cuid())
-  quotationNumber    String                   @unique
-  customerId         String
-  quotationDate      DateTime                 @default(now())
-  expiryDate         DateTime
-  status             QuotationStatus          @default(DRAFT)
-  tradeTerms         TradeTerms
-  currency           String                   @default("USD")
-  totalAmount        Float                    @default(0.0)
-  notes              String?
-  createdAt          DateTime                 @default(now())
-  updatedAt          DateTime                 @updatedAt
-  userId             String?
-  paymentTermId      String?
-  shippingMethodId   String?
-  deliveryTermId     String?
-  bankInfoId         String?
-  modeOfShipment     String?
-  deliveryTime       DateTime?
-  deliveryPlace      String?
-  paypalEmail        String?
-  originPortId       String?
-  destinationPortId  String?
-  exporterInfoId     String?
-  destinationCountry String?
-  incotermsPlace     String?
-  originCountry      String?
-  Document           Document[]
-  orders             Order[]                  @relation("QuotationOrders")
-  bankInfo           BankInfo?                @relation(fields: [bankInfoId], references: [id])
-  customer           Customer                 @relation(fields: [customerId], references: [id])
-  deliveryTerm       DeliveryTerm?            @relation(fields: [deliveryTermId], references: [id])
-  destinationPort    DestinationPort?         @relation(fields: [destinationPortId], references: [id])
-  exporterInfo       ExporterInfo?            @relation(fields: [exporterInfoId], references: [id])
-  originPort         OriginPort?              @relation(fields: [originPortId], references: [id])
-  paymentTerm        PaymentTerm?             @relation(fields: [paymentTermId], references: [id])
-  shippingMethod     ShippingMethod?          @relation(fields: [shippingMethodId], references: [id])
-  user               User?                    @relation("UserQuotations", fields: [userId], references: [id])
-  costBreakdowns     QuotationCostBreakdown[]
-  quotationItems     QuotationItem[]
-}
-
-model QuotationItem {
-  id          String    @id @default(cuid())
-  quotationId String
-  productId   String
-  quantity    Int       @default(1)
-  unitPrice   Float
-  customPrice Float?
-  totalAmount Float
-  notes       String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  product     Product   @relation(fields: [productId], references: [id])
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
-}
-
-model WorkflowTemplate {
-  id               String                 @id @default(cuid())
-  name             String
-  description      String?
-  tradeTerms       TradeTerms
-  isActive         Boolean                @default(true)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  WorkflowInstance WorkflowInstance[]
-  steps            WorkflowTemplateStep[]
-}
-
-model WorkflowTemplateStep {
-  id                String           @id @default(cuid())
-  templateId        String
-  name              String
-  description       String?
-  stepNumber        Int
-  type              WorkflowStepType @default(MANUAL)
-  estimatedDuration Int?
-  requiredDocuments String?         @default("[]")
-  dependencies      String?          @default("[]")
-  autoTransition    Boolean          @default(false)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  template          WorkflowTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
-}
-
-model WorkflowInstance {
-  id          String              @id @default(cuid())
-  orderId     String              @unique
-  templateId  String
-  currentStep String?
-  status      WorkflowStatus      @default(PENDING)
-  startedAt   DateTime?
-  completedAt DateTime?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  tasks       Task[]
-  executions  WorkflowExecution[]
-  order       Order               @relation(fields: [orderId], references: [id])
-  template    WorkflowTemplate    @relation(fields: [templateId], references: [id])
-}
-
-model WorkflowExecution {
-  id             String           @id @default(cuid())
-  instanceId     String
-  stepId         String
-  stepName       String
-  status         ExecutionStatus  @default(PENDING)
-  startedAt      DateTime?
-  completedAt    DateTime?
-  executedBy     String?
-  notes          String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  documents      Document[]
-  executedByUser User?            @relation(fields: [executedBy], references: [id])
-  instance       WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
-}
-
-model Task {
-  id                 String            @id @default(cuid())
-  title              String
-  description        String?
-  type               TaskType
-  priority           TaskPriority      @default(MEDIUM)
-  status             TaskStatus        @default(PENDING)
-  dueDate            DateTime?
-  reminderDate       DateTime?
-  estimatedDuration  Int?
-  orderId            String?
-  workflowInstanceId String?
-  assignedTo         String?
-  customerName       String?
-  orderNumber        String?
-  tradeTerms         TradeTerms?
-  completedAt        DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-  AIMessage          AIMessage[]
-  assignedToUser     User?             @relation(fields: [assignedTo], references: [id])
-  order              Order?            @relation(fields: [orderId], references: [id])
-  workflowInstance   WorkflowInstance? @relation(fields: [workflowInstanceId], references: [id])
-}
-
-model Document {
-  id                  String             @id @default(cuid())
-  fileName            String
-  originalName        String
-  fileSize            Int
-  mimeType            String
-  filePath            String
-  documentType        DocumentType
-  description         String?
-  orderId             String?
-  customerId          String?
-  quotationId         String?
-  workflowExecutionId String?
-  version             Int                @default(1)
-  isCurrent           Boolean            @default(true)
-  uploadedBy          String?
-  tags                String?            @default("[]")
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
-  customer            Customer?          @relation(fields: [customerId], references: [id])
-  order               Order?             @relation(fields: [orderId], references: [id])
-  quotation           Quotation?         @relation(fields: [quotationId], references: [id])
-  uploadedByUser      User?              @relation(fields: [uploadedBy], references: [id])
-  workflowExecution   WorkflowExecution? @relation(fields: [workflowExecutionId], references: [id])
-}
-
-model AIConversation {
-  id        String      @id @default(cuid())
-  userId    String
-  title     String
-  purpose   String?
-  metadata  Json?
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  user      User        @relation(fields: [userId], references: [id])
-  messages  AIMessage[]
-}
-
-model AIMessage {
-  id             String         @id @default(cuid())
-  conversationId String
-  role           AIMessageRole
-  content        String
-  metadata       Json?
-  createdAt      DateTime       @default(now())
-  orderId        String?
-  taskId         String?
-  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  order          Order?         @relation(fields: [orderId], references: [id])
-  task           Task?          @relation(fields: [taskId], references: [id])
-}
-
-model ShippingMethod {
-  id             String      @id @default(cuid())
-  name           String      @unique
-  name_en        String?
-  description    String?
-  description_en String?
-  isActive       Boolean     @default(true)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  quotations     Quotation[]
-  shippingRates  ShippingRate[] @relation("ShippingMethodToShippingRate")
-}
-
-model DeliveryTerm {
-  id             String      @id @default(cuid())
-  name           String      @unique
-  name_en        String?
-  description    String?
-  description_en String?
-  isActive       Boolean     @default(true)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  quotations     Quotation[]
-}
-
-model BankInfo {
-  id                    String      @id @default(cuid())
-  name                  String
-  name_en               String?
-  address               String
-  address_en            String?
-  swiftCode             String
-  beneficiaryName       String
-  beneficiaryName_en    String?
-  accountNumber         String
-  phoneNumber           String?
-  beneficiaryAddress    String?
-  beneficiaryAddress_en String?
-  isActive              Boolean     @default(true)
-  createdAt             DateTime    @default(now())
-  updatedAt             DateTime    @updatedAt
-  quotations            Quotation[]
-}
-
-model PaypalConfig {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  isActive     Boolean  @default(false)
-  clientId     String
-  clientSecret String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-}
-
-model ExporterInfo {
-  id               String      @id @default(cuid())
-  companyName      String
-  companyNameEn    String?
-  companyAddress   String
-  companyAddressEn String?
-  contactPerson    String
-  contactPersonEn  String?
-  phoneNumber      String
-  contactMobile    String?
-  email            String
-  customsCode      String?
-  aeoCertification String?
-  isActive         Boolean     @default(true)
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
-  latitude         Float?
-  longitude        Float?
-  quotations       Quotation[]
-}
-
-model OriginPort {
-  id         String      @id @default(cuid())
-  name       String
-  name_en    String?
-  code       String?     @unique
-  city       String?
-  province   String?
-  isActive   Boolean     @default(true)
-  isCommon   Boolean     @default(false)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  latitude   Float?
-  longitude  Float?
-  quotations Quotation[]
-  shippingRates ShippingRate[] @relation("OriginPortToShippingRate")
-}
-
-model DestinationPort {
-  id         String      @id @default(cuid())
-  name       String
-  name_en    String?
-  code       String?     @unique
-  city       String?
-  country    String?
-  isActive   Boolean     @default(true)
-  isCommon   Boolean     @default(false)
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-  latitude   Float?
-  longitude  Float?
-  quotations Quotation[]
-  shippingRates ShippingRate[] @relation("DestinationPortToShippingRate")
-}
-
-model ExchangeRate {
-  id           String   @id @default(cuid())
-  fromCurrency String
-  toCurrency   String
-  rate         Float
-  date         DateTime @default(now())
-  source       String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  @@unique([fromCurrency, toCurrency, date])
-}
-
-enum ProductUnit {
-  PCS
-  SET
-  PAIR
-  DOZEN
-  BOX
-  CARTON
-  PACKAGE
-  ROLL
-  METER
-  KILOGRAM
+model HSCodeTaxRate {
+  id                    String  @id @default(cuid())
+  hsCode                String  @unique
+  description           String?
+  description_en        String?
+  vatRate               Float   @default(0.13)
+  exportTaxRefundRate   Float   @default(0.13)
+  importDutyRate        Float?
+  isActive              Boolean @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 }
 
 enum TradeTerms {
-  FOB
-  CIF
   EXW
+  FOB
+  CFR
+  CIF
   DDP
 }
 
-enum OrderStatus {
-  PENDING
-  CONFIRMED
-  IN_PRODUCTION
-  QUALITY_CHECK
-  AWAITING_EXPORT
-  EXPORTED
-  IN_TRANSIT
-  DELIVERED
-  COMPLETED
-  CANCELLED
-}
-
-enum PaymentMethod {
-  T_T
-  L_C
-  D_P
-  D_A
-  WESTERN_UNION
-  PAYPAL
-  OTHER
-}
-
 enum QuotationStatus {
-  DRAFT
-  SENT
-  ACCEPTED
-  REJECTED
-  EXPIRED
+  INIT
+  INQUIRY_ONGOING
+  COST_READY
+  PRICED
+  QUOTED
   CONVERTED
 }
 
-enum CostType {
-  PRODUCT_COST
-  DOMESTIC_FREIGHT
-  EXPORT_DUTY
-  INSURANCE
-  INTERNATIONAL_FREIGHT
-  IMPORT_DUTY
-  HANDLING_FEE
-  OTHER
-}
-
-enum WorkflowStepType {
-  MANUAL
-  SYSTEM
-  APPROVAL
-  AUTOMATED
-}
-
-enum WorkflowStatus {
-  PENDING
-  IN_PROGRESS
-  SUSPENDED
-  COMPLETED
-  CANCELLED
-}
-
-enum ExecutionStatus {
-  PENDING
-  IN_PROGRESS
-  COMPLETED
-  FAILED
-  SKIPPED
-}
-
-enum TaskType {
-  QUOTATION_FOLLOW_UP
-  CONTRACT_SIGNATURE
-  PRODUCTION_START
-  QUALITY_INSPECTION
+enum QuotationItemType {
+  INLAND_FREIGHT
   CUSTOMS_CLEARANCE
-  SHIPPING_ARRANGE
-  DOCUMENT_PREPARATION
-  PAYMENT_FOLLOW_UP
-  DELIVERY_CONFIRMATION
-  OTHER
+  PORT_CHARGES
+  DOCUMENTATION
+  INSPECTION
+  BANK_FEES
+  PACKAGING
+  WAREHOUSING
+  INTERNATIONAL_FREIGHT
+  INSURANCE
+  DESTINATION_CHARGES
+  IMPORT_DUTY
 }
 
-enum TaskPriority {
-  LOW
-  MEDIUM
-  HIGH
-  URGENT
+model OriginPort {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
 }
 
-enum TaskStatus {
+model DestinationPort {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
+}
+
+model ShippingMethod {
+  id        String   @id @default(cuid())
+  name      String
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
+}
+
+model QuotationTemplate {
+  id                String          @id @default(cuid())
+  quotationNumber   String          @unique
+  customerId        String
+  tradeTerms        TradeTerms
+  originPortId      String?
+  destinationPortId String?
+  shippingMethodId  String?
+  originPort        OriginPort?      @relation(fields: [originPortId], references: [id])
+  destinationPort   DestinationPort? @relation(fields: [destinationPortId], references: [id])
+  shippingMethod    ShippingMethod?  @relation(fields: [shippingMethodId], references: [id])
+
+  // creator
+  userId            String?
+  user              User?            @relation(fields: [userId], references: [id])
+
+  currency          String   @default("USD")
+  quotationDate     DateTime @default(now())
+  expiryDate        DateTime
+  targetProfitRate  Float    @default(0.15)
+  costBreakdown     String?
+  calculationResult String?
+  status            QuotationStatus @default(INIT)
+  items             QuotationItem[]
+  requests          QuotationRequest[]
+  createdBy         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model QuotationItem {
+  id              String    @id @default(cuid())
+  quotationId     String
+  quotation       QuotationTemplate @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId       String
+  productName     String
+  hsCode          String?
+  quantity        Int
+  unitCostPrice   Float
+  costPriceType   String
+  packagingCost   Float?
+  weight          Float?
+  volume          Float?
+  suggestedPrice  Float?
+  finalPrice      Float?
+  totalAmount     Float?
+  profit          Float?
+  profitRate      Float?
+  allocatedCosts  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model QuotationRequest {
+  id                String              @id @default(cuid())
+  quotationId       String
+  quotation         QuotationTemplate   @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  itemType          QuotationItemType
+  itemName          String
+  serviceProviderId String?
+  serviceProvider   ServiceProvider?    @relation(fields: [serviceProviderId], references: [id])
+  cargoInfo         String
+  inquiryTemplate   String
+  status            RequestStatus       @default(PENDING)
+  quotedPrice       Float?
+  quotedCurrency    String?
+  quotedAt          DateTime?
+  validUntil        DateTime?
+  quoteDetails      String?
+  quoteDocument     String?
+  isAccepted        Boolean?            @default(false)
+  acceptedAt        DateTime?
+  rejectionReason   String?
+  communications    QuotationCommunication[]
+  createdBy         String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  @@index([quotationId])
+  @@index([serviceProviderId])
+  @@index([status])
+}
+
+enum RequestStatus {
   PENDING
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-  OVERDUE
+  SENT
+  QUOTED
+  ACCEPTED
+  REJECTED
+  EXPIRED
 }
 
-enum DocumentType {
-  PROFORMA_INVOICE
-  COMMERCIAL_INVOICE
-  PACKING_LIST
-  BILL_OF_LADING
-  CERTIFICATE_OF_ORIGIN
-  INSURANCE_CERTIFICATE
-  INSPECTION_CERTIFICATE
-  CONTRACT
-  PAYMENT_RECEIPT
-  SHIPPING_ADVICE
-  OTHER
+model QuotationCommunication {
+  id                String            @id @default(cuid())
+  requestId         String
+  request           QuotationRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  channel           String
+  direction         String
+  content           String
+  attachments       String?
+  communicatedAt    DateTime          @default(now())
+  communicatedBy    String?
+  @@index([requestId])
 }
 
-enum AIMessageRole {
-  USER
-  ASSISTANT
-  SYSTEM
-}
-
-// 运价表模型
-model ShippingRate {
-  id              String     @id @default(cuid())
-  originPortId    String
-  destinationPortId String
-  shippingMethodId String
-  containerType   ContainerType
-  weightLimit     Float      @default(0.0)
-  volumeLimit     Float      @default(0.0)
-  baseRate        Float
-  currency        String     @default("USD")
-  fuelSurcharge   Float      @default(0.0)
-  handlingFee     Float      @default(0.0)
-  validFrom       DateTime
-  validTo         DateTime
-  isActive        Boolean    @default(true)
-  notes           String?
-  createdAt       DateTime   @default(now())
-  updatedAt       DateTime   @updatedAt
-  
-  originPort      OriginPort     @relation("OriginPortToShippingRate", fields: [originPortId], references: [id])
-  destinationPort DestinationPort @relation("DestinationPortToShippingRate", fields: [destinationPortId], references: [id])
-  shippingMethod  ShippingMethod @relation("ShippingMethodToShippingRate", fields: [shippingMethodId], references: [id])
-  
-  @@index([originPortId, destinationPortId, shippingMethodId])
-}
-
-enum ContainerType {
-  LCL
-  FCL_20FT
-  FCL_40FT
-  FCL_40FT_HC
-  AIR_CARGO
-}
-
-enum CostPriceType {
-  INCLUDE_TAX    // 含税价
-  EXCLUDE_TAX    // 不含税价
-}
-
-// 利润率配置模型
-model ProfitRateConfig {
-  id          String     @id @default(cuid())
-  tradeTerms  TradeTerms @unique
-  rate        Float
-  description String?
-  isActive    Boolean    @default(true)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+model DomesticCostTemplate {
+  id                String   @id @default(cuid())
+  name              String
+  description       String?
+  inlandFreight     Float    @default(0)
+  customsClearance  Float    @default(500)
+  portCharges       Float    @default(300)
+  documentation     Float    @default(100)
+  inspection        Float    @default(200)
+  bankFees          Float    @default(200)
+  isDefault         Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }

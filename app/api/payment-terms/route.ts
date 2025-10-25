@@ -123,20 +123,6 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // 检查是否有报价正在使用这个付款条件
-    const quotationCount = await prisma.quotation.count({
-      where: {
-        paymentTermId: id,
-      },
-    });
-
-    if (quotationCount > 0) {
-      return NextResponse.json(
-        { error: '无法删除正在使用的付款条件' },
-        { status: 400 }
-      );
-    }
-
     await prisma.paymentTerm.delete({
       where: { id },
     });

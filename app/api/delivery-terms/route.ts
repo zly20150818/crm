@@ -122,20 +122,6 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // 检查是否有报价正在使用这个交货条件
-    const quotationCount = await prisma.quotation.count({
-      where: {
-        deliveryTermId: id,
-      },
-    });
-
-    if (quotationCount > 0) {
-      return NextResponse.json(
-        { error: '无法删除正在使用的交货条件' },
-        { status: 400 }
-      );
-    }
-
     await prisma.deliveryTerm.delete({
       where: { id },
     });

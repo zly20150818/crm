@@ -122,20 +122,6 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // 检查是否有报价正在使用这个运输方式
-    const quotationCount = await prisma.quotation.count({
-      where: {
-        shippingMethodId: id,
-      },
-    });
-
-    if (quotationCount > 0) {
-      return NextResponse.json(
-        { error: '无法删除正在使用的运输方式' },
-        { status: 400 }
-      );
-    }
-
     await prisma.shippingMethod.delete({
       where: { id },
     });

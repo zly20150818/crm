@@ -69,11 +69,6 @@ const menuItems = [
     icon: ShoppingCart,
   },
   {
-    title: "报价管理",
-    href: "/quotations",
-    icon: Wallet,
-  },
-  {
     title: "工作流",
     href: "/workflow",
     icon: Activity,

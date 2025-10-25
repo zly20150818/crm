@@ -73,7 +73,6 @@ export enum WorkflowStatus {
 
 // 任务类型枚举
 export enum TaskType {
-  QUOTATION_FOLLOW_UP = 'QUOTATION_FOLLOW_UP',    // 报价跟进
   CONTRACT_SIGNATURE = 'CONTRACT_SIGNATURE',       // 合同签署
   PRODUCTION_START = 'PRODUCTION_START',           // 生产开始
   QUALITY_INSPECTION = 'QUALITY_INSPECTION',       // 质量检验
@@ -189,82 +188,11 @@ export interface Order {
   destinationCountry?: string; // 目的国
   paymentTerms?: string;      // 付款条件
   notes?: string;
-  quotation?: Quotation;      // 关联报价单
   orderItems: OrderItem[];    // 订单项目
   payments: OrderPayment[];   // 付款记录
   workflowInstance?: WorkflowInstance; // 关联工作流实例
   documents: Document[];      // 相关文档
   tasks: Task[];              // 相关任务
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// 报价状态枚举
-export enum QuotationStatus {
-  DRAFT = 'DRAFT',       // 草稿
-  SENT = 'SENT',         // 已发送
-  ACCEPTED = 'ACCEPTED', // 已接受
-  REJECTED = 'REJECTED', // 已拒绝
-  EXPIRED = 'EXPIRED',   // 已过期
-  CONVERTED = 'CONVERTED', // 已转换为订单
-}
-
-// 报价单接口
-export interface Quotation {
-  id: string;
-  quotationNumber: string;
-  customer: Customer;
-  customerId: string;
-  quotationDate: Date;
-  expiryDate: Date;
-  status: QuotationStatus;
-  tradeTerms: TradeTerms;
-  currency: string;
-  totalAmount: number;
-  notes?: string;
-  quotationItems: QuotationItem[];
-  order?: Order;
-  costBreakdowns: QuotationCostBreakdown[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// 报价项目接口
-export interface QuotationItem {
-  id: string;
-  quotationId: string;
-  productId: string;
-  product: Product;
-  quantity: number;
-  unitPrice: number;      // 报价单价
-  totalAmount: number;    // 小计金额
-  notes?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// 成本类型枚举
-export enum CostType {
-  PRODUCT_COST = 'PRODUCT_COST',           // 产品成本
-  DOMESTIC_FREIGHT = 'DOMESTIC_FREIGHT',   // 国内运费
-  EXPORT_DUTY = 'EXPORT_DUTY',             // 出口关税
-  INSURANCE = 'INSURANCE',                 // 保险费
-  INTERNATIONAL_FREIGHT = 'INTERNATIONAL_FREIGHT', // 国际运费
-  IMPORT_DUTY = 'IMPORT_DUTY',             // 进口关税
-  HANDLING_FEE = 'HANDLING_FEE',           // 手续费
-  OTHER = 'OTHER',                         // 其他费用
-}
-
-// 报价成本分解接口
-export interface QuotationCostBreakdown {
-  id: string;
-  quotationId: string;
-  costType: CostType;
-  description: string;    // 成本说明
-  amount: number;
-  currency: string;
-  percentage?: number;    // 占比
-  notes?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -385,8 +313,6 @@ export interface Document {
   order?: Order;
   customerId?: string;
   customer?: Customer;
-  quotationId?: string;
-  quotation?: Quotation;
   workflowExecutionId?: string;
   workflowExecution?: WorkflowExecution;
   

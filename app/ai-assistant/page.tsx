@@ -127,7 +127,7 @@ export default function AIAssistantPage() {
     }
     
     // 报价相关查询
-    if (lowerInput.includes("报价") || lowerInput.includes("quotation") || lowerInput.includes("price")) {
+    if (lowerInput.includes("价格") || lowerInput.includes("price")) {
       if (lowerInput.includes("计算") || lowerInput.includes("cost")) {
         return "我可以帮您计算报价。请提供产品信息、数量、贸易条件和目的地，我将为您生成详细的成本分解。";
       } else if (lowerInput.includes("创建") || lowerInput.includes("新建")) {

@@ -149,17 +149,7 @@ export async function POST(request: NextRequest) {
         }
       });
       
-      // 2. 更新关联到要删除客户的报价，将其指向要保留的客户
-      await prisma.quotation.updateMany({
-        where: {
-          customerId: { in: customerIdsToDelete }
-        },
-        data: {
-          customerId: customerIdToKeep
-        }
-      });
-      
-      // 3. 删除重复的客户
+      // 2. 删除重复的客户
       await prisma.customer.deleteMany({
         where: {
           id: { in: customerIdsToDelete }

@@ -84,7 +84,7 @@ const mockOrder = {
         responsibleUser: "张经理"
       },
       {
-        id: "step-quotation",
+        id: "step-inquiry",
         name: "产品报价",
         status: "COMPLETED",
         completedAt: "2024-12-02",

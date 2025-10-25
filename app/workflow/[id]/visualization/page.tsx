@@ -68,28 +68,14 @@ const mockWorkflow = {
       responsibleUser: "张经理"
     },
     {
-      id: "step-quotation",
-      name: "产品报价",
-      description: "根据询盘生成详细报价",
-      stepNumber: 2,
-      type: "MANUAL" as WorkflowStepType,
-      estimatedDuration: 4, // 4小时
-      requiredDocuments: [],
-      dependencies: ["step-inquiry"],
-      autoTransition: false,
-      status: "COMPLETED",
-      completedAt: "2024-12-02",
-      responsibleUser: "李专员"
-    },
-    {
       id: "step-contract",
       name: "合同签署",
       description: "与客户签署正式销售合同",
-      stepNumber: 3,
+      stepNumber: 2,
       type: "MANUAL" as WorkflowStepType,
       estimatedDuration: 24, // 1天
       requiredDocuments: ["proforma_invoice"],
-      dependencies: ["step-quotation"],
+      dependencies: ["step-inquiry"],
       autoTransition: false,
       status: "COMPLETED",
       completedAt: "2024-12-03",

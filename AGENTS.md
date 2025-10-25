@@ -13,6 +13,7 @@ This file provides guidance to Qoder (qoder.com) when working with code in this 
 - 运行代码检查: `npm run lint`
 - 运行测试: `npm run test`
 - 运行测试监听模式: `npm run test:watch`
+- 运行单个测试文件: `npx jest [文件路径]`
 
 ### 数据库操作
 - 重置数据库: `npm run db:reset`
@@ -23,6 +24,9 @@ This file provides guidance to Qoder (qoder.com) when working with code in this 
 ### 数据导入/导出
 - 导入Excel数据: `npm run import-excel-data`
 - 验证导入数据: `npm run verify-import`
+- 更新产品单位: `npm run update-product-units`
+- 备份产品单位: `npm run backup-product-units`
+- 迁移产品单位: `npm run migrate-product-units`
 
 ## 代码架构
 
@@ -50,21 +54,9 @@ This file provides guidance to Qoder (qoder.com) when working with code in this 
 
 ### 核心模块
 
-#### 报价管理 (Quotation)
-- 页面: `app/quotations/`
-- 服务: `services/trade/QuotationService.ts`
-- API路由: `app/api/quotations/`
-- 核心功能:
-  - 报价创建、编辑、删除
-  - 产品选择和价格计算
-  - 成本分解和利润计算
-  - 报价复制功能
-  - 批量价格调整
-
 #### 订单管理 (Order)
 - 页面: `app/orders/`
 - API路由: `app/api/orders/`
-- 关联报价转订单功能
 
 #### 产品管理 (Product)
 - 页面: `app/products/`
@@ -89,11 +81,15 @@ This file provides guidance to Qoder (qoder.com) when working with code in this 
 
 ### 数据模型关系
 - User(用户) ↔ Customer(客户) 1:1
-- Customer(客户) ↔ Quotation(报价) 1:N
 - Customer(客户) ↔ Order(订单) 1:N
-- Product(产品) ↔ QuotationItem(报价项) 1:N
-- Quotation(报价) ↔ Order(订单) 1:N (一个报价可转多个订单)
-- Quotation(报价) ↔ QuotationCostBreakdown(成本分解) 1:N
+- Product(产品) ↔ OrderItem(订单项) 1:N
+- Order(订单) ↔ OrderItem(订单项) 1:N
+- Order(订单) ↔ OrderPayment(付款记录) 1:N
+- Customer(客户) ↔ Document(文档) 1:N
+- Order(订单) ↔ Document(文档) 1:N
+- WorkflowTemplate(工作流模板) ↔ WorkflowTemplateStep(工作流步骤) 1:N
+- WorkflowInstance(工作流实例) ↔ WorkflowExecution(工作流执行) 1:N
+- Task(任务) ↔ WorkflowInstance(工作流实例) N:1
 
 ### 开发模式
 启用开发模式可自动登录默认用户，无需手动输入凭证:
@@ -101,7 +97,9 @@ This file provides guidance to Qoder (qoder.com) when working with code in this 
 2. 启动开发服务器后将自动使用开发用户登录
 
 ### 核心服务
-- `QuotationService`: 报价核心业务逻辑
-- `QuotationCalculationService`: 报价计算逻辑
 - `ExchangeRateService`: 汇率转换服务
 - `DocumentStorageService`: 文档存储服务
+
+### 数据处理工具
+- `serializeArray`/`deserializeArray`: SQLite数组字段序列化工具
+- `normalizeProductArrayFields`: 产品数组字段标准化工具
