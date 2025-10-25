@@ -1,0 +1,26 @@
+{
+  "name": "外贸文档管理",
+  "description": "外贸文档的上传、分类、存储和管理页面",
+  "pages": [
+    {
+      "path": "/documents",
+      "name": "文档列表",
+      "component": "DocumentListPage"
+    },
+    {
+      "path": "/documents/upload",
+      "name": "上传文档",
+      "component": "UploadDocumentPage"
+    },
+    {
+      "path": "/documents/[id]",
+      "name": "文档详情",
+      "component": "DocumentDetailPage"
+    },
+    {
+      "path": "/documents/category/[category]",
+      "name": "分类文档",
+      "component": "CategoryDocumentPage"
+    }
+  ]
+}

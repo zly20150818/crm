@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "ask": [
+      "Read(!D:\\workspace\\trade_crm/**)",
+      "Edit(!D:\\workspace\\trade_crm/**)"
+    ],
+    "allow": [
+      "Read(D:\\workspace\\trade_crm/**)",
+      "Edit(D:\\workspace\\trade_crm/**)"
+    ]
+  },
+  "memoryImport": {},
+  "monitoring": {}
+}

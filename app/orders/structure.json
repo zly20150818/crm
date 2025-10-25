@@ -1,0 +1,26 @@
+{
+  "name": "外贸订单管理",
+  "description": "外贸订单的创建、查看、编辑和管理页面",
+  "pages": [
+    {
+      "path": "/orders",
+      "name": "订单列表",
+      "component": "OrderListPage"
+    },
+    {
+      "path": "/orders/create",
+      "name": "创建订单",
+      "component": "CreateOrderPage"
+    },
+    {
+      "path": "/orders/[id]",
+      "name": "订单详情",
+      "component": "OrderDetailPage"
+    },
+    {
+      "path": "/orders/[id]/edit",
+      "name": "编辑订单",
+      "component": "EditOrderPage"
+    }
+  ]
+}

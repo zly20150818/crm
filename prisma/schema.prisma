@@ -1,0 +1,279 @@
+// Replaced by Rovo Dev based on docs/prisma_schema_redesign.prisma
+// New schema for quotation workflow with ServiceProvider/ServiceProviderContact, HSCodeTaxRate,
+// QuotationTemplate, QuotationItem, QuotationRequest, QuotationCommunication, DomesticCostTemplate, etc.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SALES
+  ADMIN
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  role           UserRole  @default(SALES)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  quotations     QuotationTemplate[]
+}
+
+enum ServiceProviderType {
+  LOGISTICS_DOMESTIC
+  FREIGHT_FORWARDER
+  CUSTOMS_BROKER
+  PORT_OPERATOR
+  INSURANCE_COMPANY
+  INSPECTION_AGENCY
+  CERTIFICATE_AGENCY
+  BANK
+  PACKAGING_SUPPLIER
+}
+
+model ServiceProvider {
+  id              String                @id @default(cuid())
+  type            ServiceProviderType
+  companyName     String
+  companyName_en  String?
+  shortName       String?
+  serviceScope    String?
+  coveragePorts   String?
+  rating          Float?    @default(5)
+  responseTime    Int?
+  reliability     Float?
+  priceLevel      String?
+  isPreferred     Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  contacts        ServiceProviderContact[]
+  requests        QuotationRequest[]
+}
+
+model ServiceProviderContact {
+  id                 String           @id @default(cuid())
+  serviceProviderId  String
+  serviceProvider    ServiceProvider  @relation(fields: [serviceProviderId], references: [id], onDelete: Cascade)
+  name               String
+  position           String?
+  department         String?
+  phone              String?
+  mobile             String?
+  email              String?
+  wechat             String?
+  whatsapp           String?
+  preferredContact   String?
+  language           String? @default("zh-CN")
+  workingHours       String?
+  timezone           String?
+  isPrimary          Boolean  @default(false)
+  isActive           Boolean  @default(true)
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  @@index([serviceProviderId])
+}
+
+model HSCodeTaxRate {
+  id                    String  @id @default(cuid())
+  hsCode                String  @unique
+  description           String?
+  description_en        String?
+  vatRate               Float   @default(0.13)
+  exportTaxRefundRate   Float   @default(0.13)
+  importDutyRate        Float?
+  isActive              Boolean @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+enum TradeTerms {
+  EXW
+  FOB
+  CFR
+  CIF
+  DDP
+}
+
+enum QuotationStatus {
+  INIT
+  INQUIRY_ONGOING
+  COST_READY
+  PRICED
+  QUOTED
+  CONVERTED
+}
+
+enum QuotationItemType {
+  INLAND_FREIGHT
+  CUSTOMS_CLEARANCE
+  PORT_CHARGES
+  DOCUMENTATION
+  INSPECTION
+  BANK_FEES
+  PACKAGING
+  WAREHOUSING
+  INTERNATIONAL_FREIGHT
+  INSURANCE
+  DESTINATION_CHARGES
+  IMPORT_DUTY
+}
+
+model OriginPort {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
+}
+
+model DestinationPort {
+  id        String   @id @default(cuid())
+  name      String
+  country   String?
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
+}
+
+model ShippingMethod {
+  id        String   @id @default(cuid())
+  name      String
+  isActive  Boolean  @default(true)
+
+  quotations  QuotationTemplate[]
+}
+
+model QuotationTemplate {
+  id                String          @id @default(cuid())
+  quotationNumber   String          @unique
+  customerId        String
+  tradeTerms        TradeTerms
+  originPortId      String?
+  destinationPortId String?
+  shippingMethodId  String?
+  originPort        OriginPort?      @relation(fields: [originPortId], references: [id])
+  destinationPort   DestinationPort? @relation(fields: [destinationPortId], references: [id])
+  shippingMethod    ShippingMethod?  @relation(fields: [shippingMethodId], references: [id])
+
+  // creator
+  userId            String?
+  user              User?            @relation(fields: [userId], references: [id])
+
+  currency          String   @default("USD")
+  quotationDate     DateTime @default(now())
+  expiryDate        DateTime
+  targetProfitRate  Float    @default(0.15)
+  costBreakdown     String?
+  calculationResult String?
+  status            QuotationStatus @default(INIT)
+  items             QuotationItem[]
+  requests          QuotationRequest[]
+  createdBy         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model QuotationItem {
+  id              String    @id @default(cuid())
+  quotationId     String
+  quotation       QuotationTemplate @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  productId       String
+  productName     String
+  hsCode          String?
+  quantity        Int
+  unitCostPrice   Float
+  costPriceType   String
+  packagingCost   Float?
+  weight          Float?
+  volume          Float?
+  suggestedPrice  Float?
+  finalPrice      Float?
+  totalAmount     Float?
+  profit          Float?
+  profitRate      Float?
+  allocatedCosts  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model QuotationRequest {
+  id                String              @id @default(cuid())
+  quotationId       String
+  quotation         QuotationTemplate   @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  itemType          QuotationItemType
+  itemName          String
+  serviceProviderId String?
+  serviceProvider   ServiceProvider?    @relation(fields: [serviceProviderId], references: [id])
+  cargoInfo         String
+  inquiryTemplate   String
+  status            RequestStatus       @default(PENDING)
+  quotedPrice       Float?
+  quotedCurrency    String?
+  quotedAt          DateTime?
+  validUntil        DateTime?
+  quoteDetails      String?
+  quoteDocument     String?
+  isAccepted        Boolean?            @default(false)
+  acceptedAt        DateTime?
+  rejectionReason   String?
+  communications    QuotationCommunication[]
+  createdBy         String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  @@index([quotationId])
+  @@index([serviceProviderId])
+  @@index([status])
+}
+
+enum RequestStatus {
+  PENDING
+  SENT
+  QUOTED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+model QuotationCommunication {
+  id                String            @id @default(cuid())
+  requestId         String
+  request           QuotationRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  channel           String
+  direction         String
+  content           String
+  attachments       String?
+  communicatedAt    DateTime          @default(now())
+  communicatedBy    String?
+  @@index([requestId])
+}
+
+model DomesticCostTemplate {
+  id                String   @id @default(cuid())
+  name              String
+  description       String?
+  inlandFreight     Float    @default(0)
+  customsClearance  Float    @default(500)
+  portCharges       Float    @default(300)
+  documentation     Float    @default(100)
+  inspection        Float    @default(200)
+  bankFees          Float    @default(200)
+  isDefault         Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
